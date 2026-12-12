@@ -1,12 +1,14 @@
-name: Frontend build
+name: Frontend quality
 on:
   push:
     branches: ['feature/**', development, production, main]
   pull_request:
+    branches: [development, production, main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  quality:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -17,4 +19,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - run: npm run lint
+      - run: npm audit --audit-level=high
       - run: npm run build
