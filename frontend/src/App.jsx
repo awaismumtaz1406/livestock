@@ -1,0 +1,1 @@
+import Header from './components/Header.jsx';import Hero from './components/Hero.jsx';import Marketplace from './components/Marketplace.jsx';import Information from './components/Information.jsx';export default function App(){return <><Header/><main><Hero/><Marketplace/><Information/></main></>}
