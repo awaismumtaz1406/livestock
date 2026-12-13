@@ -1,2 +1,285 @@
-import {useState} from 'react';import {animals} from '../data/animals.js';
-export default function Marketplace(){const [type,setType]=useState('All');const [city,setCity]=useState('');const [saved,setSaved]=useState([]);const filtered=animals.filter(a=>(type==='All'||a.type===type)&&a.city.toLowerCase().includes(city.trim().toLowerCase()));return <section className="wrap section" id="explore"><p className="eyebrow">EXPLORE THE MARKETPLACE</p><h2>Find your perfect livestock.</h2><div className="filters"><div className="categories">{['All','Goats','Cows','Sheep'].map(t=><button key={t} aria-pressed={type===t} className={type===t?'active':''} onClick={()=>setType(t)}>{t}</button>)}</div><label>Location <input value={city} onChange={e=>setCity(e.target.value)} placeholder="Search city"/></label></div><p className="muted" aria-live="polite">{filtered.length} demonstration listings</p><div className="grid">{filtered.map(a=><article key={a.id}><div className="photo"><img src={a.image} alt={a.type} loading="lazy"/><button className="heart" aria-label={'Favorite '+a.name} aria-pressed={saved.includes(a.id)} onClick={()=>setSaved(s=>s.includes(a.id)?s.filter(id=>id!==a.id):[...s,a.id])}>{saved.includes(a.id)?'♥':'♡'}</button></div><div className="details"><small>{a.type} · {a.city}</small><h3>{a.name}</h3><p>{a.weight}</p><strong>PKR {a.price.toLocaleString('en-PK')}</strong></div></article>)}</div>{!filtered.length&&<p>No matching listings. Try another city or category.</p>}<p className="muted">Illustrative photos and prices only. No real animals are offered for sale yet.</p></section>}
+﻿import { useState, useEffect, useRef } from "react";
+import {
+  BadgeCheck,
+  Heart,
+  MapPin,
+  ShieldCheck,
+  ArrowUpRight,
+  X,
+} from "lucide-react";
+import { money } from "./Hero";
+import { api } from "../services/api";
+
+function Photo({ item }) {
+  const [failed, fail] = useState(false);
+  const src = item.images[0];
+  if (failed) return <div className="photo">Photo unavailable</div>;
+  if (src.startsWith("/livestock.png#")) {
+    const n = Number(src.split("#")[1]);
+    return (
+      <div
+        role="img"
+        aria-label={item.title}
+        className="photo"
+        style={{
+          backgroundPosition:
+            (n % 2) * 100 + "% " + Math.floor(n / 2) * 50 + "%",
+        }}
+      />
+    );
+  }
+  return (
+    <img
+      className="photo"
+      referrerPolicy="no-referrer"
+      src={src}
+      alt={item.title}
+      onError={() => fail(true)}
+    />
+  );
+}
+function Summary({ item: i }) {
+  return (
+    <>
+      <div className="badges">
+        <span>
+          <BadgeCheck />
+          {i.seller.verified ? "Verified Seller" : "New seller"}
+        </span>
+        {i.vaccinationStatus === "Vaccinated" && (
+          <span>
+            <ShieldCheck />
+            Vaccinated
+          </span>
+        )}
+      </div>
+      <h3>{i.title}</h3>
+      <div className="facts">
+        {i.breed} · {i.ageMonths} months · {i.weightKg} kg
+      </div>
+      <div className="row price">
+        <strong>{money(i.price)}</strong>
+        <span>
+          <MapPin />
+          {i.city}
+        </span>
+      </div>
+    </>
+  );
+}
+export default function Marketplace({
+  items,
+  filters,
+  change,
+  saved,
+  toggle,
+  open,
+  reset,
+  message,
+}) {
+  return (
+    <section id="explore" className="wrap">
+      <div className="row heading">
+        <h2>
+          {filters.saved ? "Favorites" : "Explore livestock"}{" "}
+          <small>({items.length})</small>
+        </h2>
+        <select
+          aria-label="Sort listings"
+          value={filters.sort}
+          onChange={(e) => change({ sort: e.target.value })}
+        >
+          <option value="newest">Newest first</option>
+          <option value="asc">Lowest price</option>
+          <option value="desc">Highest price</option>
+        </select>
+      </div>
+      <p className="note">
+        Demo listings with illustrative photos and sample verification badges.
+      </p>
+      {message && (
+        <p role="status">
+          {message} <button onClick={reset}>Retry</button>
+        </p>
+      )}
+      {!message && !items.length && (
+        <p>
+          No matching animals.{" "}
+          <button onClick={reset}>Show all listings</button>
+        </p>
+      )}
+      <div className="grid">
+        {items.map((i) => (
+          <article key={i.id}>
+            <Photo item={i} />
+            <button
+              className="heart"
+              aria-label={"Favorite " + i.title}
+              aria-pressed={saved.includes(i.id)}
+              onClick={() => toggle(i.id)}
+            >
+              <Heart />
+            </button>
+            <div className="body">
+              <Summary item={i} />
+              <button className="book" onClick={() => open(i)}>
+                View Details / Book Animal <ArrowUpRight />
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+function Choices({ label, name, options }) {
+  return (
+    <label>
+      {label}
+      <select name={name}>
+        {options.map((o) => (
+          <option key={o}>{o}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+function ListingForm({ data }) {
+  return (
+    <div className="fields">
+      {[
+        ["title", "Listing title"],
+        ["breed", "Breed"],
+        ["ageMonths", "Age (months)", "number"],
+        ["weightKg", "Live weight (kg)", "number"],
+        ["price", "Price (PKR)", "number"],
+        ["farm", "Farm name"],
+        ["photo", "Photo URL (HTTPS)", "url"],
+      ].map(([name, label, type]) => (
+        <label key={name}>
+          {label}
+          <input
+            required
+            name={name}
+            type={type || "text"}
+            min="1"
+            maxLength={type === "url" ? 2048 : 120}
+          />
+        </label>
+      ))}
+      <Choices label="Category" name="category" options={data.categories} />
+      <Choices label="City" name="city" options={data.cities} />
+      <Choices
+        label="Vaccination"
+        name="vaccinationStatus"
+        options={["Unknown", "Vaccinated"]}
+      />
+    </div>
+  );
+}
+export function Dialog({ modal, data, close, posted }) {
+  const ref = useRef(null);
+  const selling = modal === "sell";
+  const [item, update] = useState(selling ? null : modal);
+  const [receipt, confirm] = useState("");
+  const [error, report] = useState("");
+  const [busy, wait] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    node.showModal();
+    if (!selling)
+      api
+        .detail(modal.id)
+        .then(update)
+        .catch((e) => report(e.message));
+    return () => node.close();
+  }, [selling, modal]);
+  async function submit(e) {
+    e.preventDefault();
+    const values = Object.fromEntries(new FormData(e.currentTarget));
+    wait(true);
+    report("");
+    try {
+      if (selling)
+        posted(
+          await api.create({
+            ...values,
+            seller: { name: values.farm },
+            images: [values.photo],
+          }),
+        );
+      else confirm((await api.inquire({ ...values, listingId: item.id })).id);
+    } catch (e) {
+      report(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <dialog ref={ref} aria-labelledby="dialog-title" onCancel={close}>
+      <div className="row">
+        <h2 id="dialog-title">
+          {selling ? "Start selling" : "Animal details"}
+        </h2>
+        <button aria-label="Close" onClick={close}>
+          <X />
+        </button>
+      </div>
+      {item && (
+        <>
+          <Photo item={item} />
+          <Summary item={item} />
+          <h4>
+            {item.seller.name} · {item.city}
+          </h4>
+          <b>Health checklist</b>
+          <ul>
+            <li>Seller vaccination report — {item.vaccinationStatus}</li>
+            <li>Request vaccination documents</li>
+            <li>Arrange a vet exam before payment</li>
+          </ul>
+        </>
+      )}
+      {receipt ? (
+        <p role="status">
+          Request recorded · {receipt.slice(0, 8)}. Pending farm confirmation.
+          This demo does not contact the farm or hold the animal.
+        </p>
+      ) : (
+        <form onSubmit={submit}>
+          {selling ? (
+            <ListingForm data={data} />
+          ) : (
+            <>
+              <Choices
+                label="Request type"
+                name="type"
+                options={["Reserve", "Inquire"]}
+              />
+              <label>
+                Mobile number
+                <input
+                  type="tel"
+                  required
+                  name="contact"
+                  placeholder="03001234567"
+                />
+              </label>
+            </>
+          )}
+          <p className="note">
+            Demo only. Use sample data. Entries clear when the API restarts.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <button className="solid" disabled={busy}>
+            {busy
+              ? "Submitting…"
+              : selling
+                ? "Post listing"
+                : "Reserve / Inquire"}
+          </button>
+        </form>
+      )}
+    </dialog>
+  );
+}

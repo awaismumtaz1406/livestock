@@ -4,3 +4,5 @@ dist/
 .env.*
 !.env.example
 backend/.env
+frontend/test-results/
+frontend/playwright-report/

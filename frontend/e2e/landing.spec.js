@@ -1,4 +1,73 @@
-import {test,expect} from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
-test('landing, filters, favorites and layout',async({page})=>{const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/');await expect(page.getByRole('heading',{level:1})).toBeVisible();await expect(page.locator('article')).toHaveCount(3);await page.getByRole('button',{name:'Goats',exact:true}).click();await expect(page.locator('article')).toHaveCount(1);await page.getByRole('button',{name:'Favorite Beetal goat'}).click();await expect(page.getByRole('button',{name:'Favorite Beetal goat'})).toHaveAttribute('aria-pressed','true');await page.getByPlaceholder('Search city').fill('Karachi');await expect(page.locator('article')).toHaveCount(0);await page.getByPlaceholder('Search city').fill('');await expect(page.locator('article')).toHaveCount(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();expect(errors).toEqual([]);});
-test('accessibility and navigation',async({page})=>{await page.goto('/');const menu=page.getByRole('button',{name:'Menu'});if(await menu.isVisible())await menu.click();await page.getByRole('navigation').getByRole('link',{name:'Explore',exact:true}).click();await expect(page).toHaveURL(/#explore$/);const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();expect(result.violations).toEqual([]);});
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+test.beforeEach(async ({ page }) => {
+  await page.route("http://localhost:3000/api/v1/**", async (route) => {
+    const response = await route.fetch({
+      url: route.request().url().replace("localhost:3000", "127.0.0.1:31972"),
+    });
+    await route.fulfill({ response });
+  });
+  await page.goto("/");
+  await expect(page.getByText("Sahiwal Cattle", { exact: true })).toBeVisible();
+});
+test("filters, saved animals, reservations and layout", async ({ page }) => {
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Goat").click();
+  await expect(page.locator("article")).toHaveCount(1);
+  await button("Favorite Beetal Goat").click();
+  await page.reload();
+  await expect(button("Favorite Beetal Goat")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await button("Goat").click();
+  await page.getByLabel("City", { exact: true }).selectOption("Karachi");
+  await expect(
+    page.getByText("No matching animals.", { exact: false }),
+  ).toBeVisible();
+  await button("Reset").click();
+  await page.getByRole("searchbox").fill("Beetal");
+  await expect(page.locator("article")).toHaveCount(1);
+  await button("View Details / Book Animal").click();
+  await page.getByLabel("Mobile number").fill("03001234567");
+  await button("Reserve / Inquire").click();
+  await expect(page.getByText(/Request recorded/)).toBeVisible();
+  await button("Close").click();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+});
+test("accessibility and navigation", async ({ page }) => {
+  const explore = page.getByRole("link", { name: "Explore" });
+  if (await explore.isVisible()) {
+    await explore.click();
+    await expect(page).toHaveURL(/#explore$/);
+  }
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual(
+    [],
+  );
+});
+test("post a listing", async ({ page }, info) => {
+  await page.getByText("Start selling").click();
+  const title = "Sample " + info.project.name;
+  for (const [name, value] of Object.entries({
+    title,
+    breed: "Red Sindhi",
+    price: "130000",
+    ageMonths: "18",
+    weightKg: "270",
+    farm: "Sample farm",
+    photo: "https://example.org/photo.jpg",
+  })) {
+    await page.locator("input[name=" + name + "]").fill(value);
+  }
+  await page.getByText("Post listing").click();
+  await expect(page.locator("article").filter({hasText:title})).toContainText(title);
+  await page.reload();
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
+});

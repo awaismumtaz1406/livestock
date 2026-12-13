@@ -1,2 +1,32 @@
-import {useState} from 'react';
-export default function Header(){const [open,setOpen]=useState(false);return <header><div className="wrap nav"><a className="brand" href="#home">online<span>airtel.</span><small>LIVESTOCK MARKETPLACE</small></a><button className="menu" aria-expanded={open} onClick={()=>setOpen(!open)}>Menu</button><nav className={open?'open':''} aria-label="Main navigation">{[['Explore','#explore'],['How it works','#how'],['For sellers','#sell']].map(([name,href])=><a key={href} href={href} onClick={()=>setOpen(false)}>{name}</a>)}</nav><a className="button primary desktop" href="#sell">Start selling</a></div></header>}
+﻿import { Heart, Plus } from "lucide-react";
+export default function Header({ sell, count, saved, showSaved }) {
+  return (
+    <header>
+      <div className="wrap row">
+        <a className="brand" href="#">
+          onlineairtel<span>.</span>
+        </a>
+        <nav>
+          <a href="#explore">Explore</a>
+          <a href="#how">How it works</a>
+        </nav>
+        <button
+          className="saved"
+          aria-label={"Favorites " + count}
+          aria-pressed={saved}
+          onClick={() => {
+            showSaved();
+            document.querySelector("#explore").scrollIntoView();
+          }}
+        >
+          <Heart />
+          {count || null}
+        </button>
+        <button className="solid" onClick={sell}>
+          <Plus />
+          Start selling
+        </button>
+      </div>
+    </header>
+  );
+}

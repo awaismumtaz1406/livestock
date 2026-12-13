@@ -11,3 +11,20 @@ Phase 1.2: Added desktop/mobile Playwright functional and axe accessibility test
 - Added environment placeholders and protected `backend/.env` from commits.
 - Added backend lint, test, and server smoke-check CI.
 - Local install, lint, tests, and server startup verification passed.
+
+## Phase 3 — Marketplace and REST API · 2026-12-13
+
+- React now queries Express for search, category, city, price, sorting and marketplace totals. Favorites persist in localStorage.
+- GET /api/v1/listings supports search, category, city, minPrice, maxPrice and sort (newest, asc, desc). Returns items, stats, categories and cities. GET /api/v1/listings/:id returns one listing.
+- POST /api/v1/listings accepts title, breed, category, ageMonths, weightKg, price, city, vaccinationStatus (Unknown or Vaccinated), seller.name and images (HTTPS URLs). The service assigns id, available status and unverified seller status.
+- POST /api/v1/inquiries accepts listingId, type (Reserve or Inquire) and contact (sample Pakistani mobile number). Returns a pending receipt. No notifications, holds or payments.
+- Replace backend/src/services/listingService.js with Mongoose queries preserving the response shapes and string ids. Listings and requests currently reset on restart. Farm verification, vet checks and photo authentication remain future work.
+- Run npm ci and npm run dev in each app. VITE_API_URL defaults to http://localhost:3000/api/v1. Frontend preview at http://localhost:5173.
+- Local verification passed for both linters, two Node tests, Vite production build and six Chromium tests including axe across desktop and mobile. Browser tests use a separate API on port 31972. CI retains ubuntu-24.04 and now runs both named projects after installing Chromium. Remote CI pending.
+
+### Illustrative assets
+
+Built-in imagegen prompts for the demo. These images do not document real animals.
+
+- frontend/public/hero.png — Cinematic ultra wide pastoral banner photograph 3:1. A magnificent creamy white speckled Pakistani Cholistani zebu bull with large hump and floppy ears wearing a decorative traditional red embroidered noseband and colored beads, standing in green crops at warm golden-hour sunset. Head turned slightly toward viewer facing left, entire head and horns within middle vertical 60%, head at 72 percent across frame. Lush green fields and distant trees, hazy Punjab farm and mountains. Rich dark blurred green shadow on left half for negative space. Authentic premium documentary photography, no text or logos.
+- frontend/public/livestock.png — Landscape 3:2 photographic contact sheet, exact grid 2 columns by 3 rows, six equal landscape photographs edge-to-edge absolutely no borders, gutters or text. Premium editorial livestock photography on Pakistani farms at golden hour, warm sunlight, rich natural colours, green fields, soft bokeh. Each panel a different single animal, centered medium portrait with whole head and shoulders visible and space above ears. Top left majestic red brown Sahiwal zebu bull wearing decorative red woven halter, top right white and brown long floppy eared Beetal goat. Middle left snowy white Kajli sheep black eye patches, middle right black Nili Ravi water buffalo curled horns. Bottom left tan one hump camel in sandy fields, bottom right white speckled Cholistani zebu bull. Extremely realistic fine fur detail.

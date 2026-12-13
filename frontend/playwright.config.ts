@@ -5,11 +5,18 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4173",
   },
-  webServer: {
-    command: "npm run preview -- --host 127.0.0.1",
-    url: "http://127.0.0.1:4173",
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      command: "node ../backend/src/server.js",
+      env: { PORT: "31972" },
+      url: "http://127.0.0.1:31972/api/v1/health",
+    },
+    {
+      command: "npm run preview -- --host 127.0.0.1",
+      url: "http://127.0.0.1:4173",
+      reuseExistingServer: false,
+    },
+  ],
   projects: [
     {
       name: "desktop",

@@ -1,0 +1,23 @@
+﻿const base = import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1";
+async function request(path, body, signal) {
+  const res = await fetch(
+    base + path,
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : { signal },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Request failed");
+  return data;
+}
+export const api = {
+  list: (params, signal) =>
+    request("/listings?" + new URLSearchParams(params), null, signal),
+  detail: (id) => request("/listings/" + id),
+  create: (data) => request("/listings", data),
+  inquire: (data) => request("/inquiries", data),
+};

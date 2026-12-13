@@ -1,1 +1,39 @@
-export default function Information(){return <><section className="how" id="how"><div className="wrap section"><p className="eyebrow">HOW IT WORKS</p><h2>A simpler livestock marketplace.</h2><div className="grid">{[['01','Explore','Browse animals by category and location.'],['02','Connect','Review listings and connect with sellers when the marketplace launches.'],['03','Arrange','Discuss pickup or delivery options.']].map(([n,t,d])=><div key={n}><b>{n}</b><h3>{t}</h3><p>{d}</p></div>)}</div></div></section><section className="wrap section" id="sell"><div className="seller"><p className="eyebrow">FOR FARMERS AND SELLERS</p><h2>Your livestock. A wider audience.</h2><p>Showcase your animals to buyers across Pakistan.</p><p>Seller registration coming in a future phase.</p></div></section><footer><div className="wrap">© {new Date().getFullYear()} Online Airtel · Built for Pakistan's livestock community.</div></footer></>}
+﻿import { Search, ShieldCheck, Handshake } from "lucide-react";
+export default function Information() {
+  return (
+    <section id="how">
+      <div className="wrap">
+        <h2>How it works</h2>
+        <div className="grid">
+          {[
+            [
+              Search,
+              "01 · Find or list",
+              "Compare breeds and prices, or post your animal with a recent farm photo.",
+            ],
+            [
+              ShieldCheck,
+              "02 · Check health",
+              "Ask for vaccination records and arrange an independent vet check. Sellers should share dated reports.",
+            ],
+            [
+              Handshake,
+              "03 · Agree on pickup",
+              "Request a visit, confirm the animal in person and agree on pickup with the farm.",
+            ],
+          ].map(([Icon, title, text]) => (
+            <div key={title}>
+              <Icon />
+              <h3>{title}</h3>
+              {text}
+            </div>
+          ))}
+        </div>
+        <p>
+          Demo marketplace. Verification badges are examples. Vet checks, health
+          guarantees and bookings require confirmation from the farm.
+        </p>
+      </div>
+    </section>
+  );
+}
