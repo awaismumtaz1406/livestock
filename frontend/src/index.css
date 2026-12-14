@@ -181,13 +181,18 @@ dialog {
   grid-template-columns: 1.45fr 0.85fr 1.35fr auto;
   gap: 14px;
 }
-.controls label {
+.controls label,
+.range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   border: 1px solid #ccd6cd;
   border-radius: 12px;
   padding: 0 14px;
   min-width: 0;
   height: 50px;
 }
+.range:focus-within,
 .controls label:focus-within {
   outline: 2px solid #19724e;
 }
@@ -198,15 +203,16 @@ dialog {
   padding: 0;
   outline: none;
 }
-.range {
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
+.range input:focus {
+  box-shadow: 0 2px #19724e;
 }
-input[type="range"] {
-  accent-color: #143d2d;
-  cursor: pointer;
-  flex: 1;
+.controls .solid {
+  height: 100%;
+}
+.pills .reset {
+  margin-left: auto;
+  border-color: transparent;
+  text-decoration: underline;
 }
 .pills {
   margin-top: 16px;
@@ -257,16 +263,13 @@ article:hover {
 .photo {
   display: block;
   width: 100%;
-  aspect-ratio: 1.8;
+  aspect-ratio: 2.24;
   object-fit: cover;
   background-color: #eef2e8;
 }
 div.photo[role="img"] {
   background-image: url("/livestock.png");
-}
-div.photo[role="img"] {
   background-size: 202% 304%;
-  aspect-ratio: 2.24;
 }
 .heart {
   position: absolute;
@@ -279,7 +282,12 @@ div.photo[role="img"] {
 }
 .body {
   padding: 20px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
+.body .facts { margin-bottom: auto; }
+article { display: flex; flex-direction: column; }
 .badges {
   flex-wrap: wrap;
   gap: 6px;
@@ -303,6 +311,10 @@ div.photo[role="img"] {
   background: #e3f5eb;
   color: #16573b;
 }
+.badges .neutral {
+  background: #eef0ec;
+  color: #415447;
+}
 h3 {
   font-size: 22px;
   letter-spacing: -0.6px;
@@ -319,7 +331,7 @@ h3 {
   gap: 4px;
 }
 .book,
-form button {
+dialog form button {
   width: 100%;
 }
 .book {
@@ -368,15 +380,15 @@ dialog .photo {
 dialog h4 {
   margin: 12px 0;
 }
-form label {
+dialog form label {
   display: grid;
   gap: 5px;
   font-weight: 600;
   font-size: 14px;
   margin-bottom: 12px;
 }
-form input,
-form select {
+dialog form input,
+dialog form select {
   width: 100%;
 }
 .fields {
@@ -426,7 +438,8 @@ form select {
     background-image:
       linear-gradient(90deg, #0f2e22f5, #0f2e2255 75%),
       linear-gradient(0deg, #0f2e22 3%, transparent 60%), url(/hero.png);
-    background-position: 66% center;
+    background-position: 50% top;
+    background-size: cover, cover, auto 100%;
     padding: 38px 0 78px;
   }
   h1 {
@@ -460,15 +473,17 @@ form select {
   .range {
     grid-row: 3;
   }
+  .range,
   .controls label {
     height: 44px;
   }
   .pills {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 6px;
     margin-top: 10px;
   }
+  .pills .reset { margin: 0; grid-column: span 2; }
   .pills button {
     padding: 8px 2px;
     font-size: 13px;

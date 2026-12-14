@@ -11,7 +11,7 @@ async function request(path, body, signal) {
       : { signal },
   );
   const data = await res.json();
-  if (!res.ok) throw new Error(data.message || "Request failed");
+  if (!res.ok) throw Object.assign(new Error(data.message || "Request failed"), { status: res.status });
   return data;
 }
 export const api = {
@@ -19,5 +19,6 @@ export const api = {
     request("/listings?" + new URLSearchParams(params), null, signal),
   detail: (id) => request("/listings/" + id),
   create: (data) => request("/listings", data),
+  reserve: (data) => request("/orders/reserve", data),
   inquire: (data) => request("/inquiries", data),
 };

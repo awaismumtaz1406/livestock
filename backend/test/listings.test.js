@@ -49,4 +49,16 @@ test("marketplace lifecycle and validation", async (t) => {
   };
   assert.equal((await call("inquiries", 201, request)).status, "pending");
   await call("inquiries", 400, { ...request, contact: "" });
+
+  const order = { listingId: item.id, contact: request.contact };
+  await call("orders/reserve", 400, { ...order, contact: "bad" });
+  await call("orders/reserve", 404, { ...order, listingId: "missing" });
+  assert.equal((await call("listings/" + item.id)).status, "available");
+  const receipt = await call("orders/reserve", 201, order);
+  assert.ok(receipt.id);
+  assert.equal(receipt.listingId, item.id);
+  assert.equal(receipt.status, "pending");
+  assert.equal((await call("listings/" + item.id)).status, "reserved");
+  await call("orders/reserve", 409, order);
+  await call("inquiries", 409, { ...request, type: "Reserve" });
 });

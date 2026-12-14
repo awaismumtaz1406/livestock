@@ -24,7 +24,7 @@ const listings = seeds.map(
     images: ["/livestock.png#" + i],
   }),
 );
-const inquiries = [];
+const requests = [];
 function check(condition, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), { status });
 }
@@ -107,14 +107,13 @@ export function create(data = {}) {
     ["Vaccinated", "Unknown"].includes(vaccinationStatus),
     "Invalid vaccination status",
   );
-  const photo = data.images?.[0];
   check(
-    Array.isArray(data.images) &&
-      typeof photo === "string" &&
-      photo.length <= 2048 &&
-      URL.canParse(photo) &&
-      new URL(photo).protocol === "https:",
-    "Provide an HTTPS image URL",
+    Array.isArray(data.images) && data.images.length > 0 &&
+      data.images.every((photo) =>
+        typeof photo === "string" && photo.length <= 2048 &&
+        URL.canParse(photo) && new URL(photo).protocol === "https:"
+      ),
+    "Provide HTTPS image URLs",
   );
   const item = {
     id: randomUUID(),
@@ -128,26 +127,42 @@ export function create(data = {}) {
     vaccinationStatus,
     status: "available",
     seller: { name: field(data.seller?.name, "farm"), verified: false },
-    images: [photo],
+    images: [...data.images],
   };
   listings.unshift(item);
   return item;
 }
-export function inquire(data = {}) {
+function record(data, type) {
+  check(typeof data.listingId === "string" && data.listingId.trim(), "Missing listing ID");
   const item = find(data.listingId);
-  check(["Reserve", "Inquire"].includes(data.type), "Choose a request type");
+
   const contact = field(data.contact, "phone");
   check(
     /^(?:\+92|0)3\d{9}$/.test(contact),
     "Enter a Pakistani mobile number like 03001234567",
   );
+  // With MongoDB, condition the update on available status and
+  // insert the order in the same transaction.
+  if (type === "Reserve") {
+    check(item.status === "available", "Animal already reserved", 409);
+    item.status = "reserved";
+  }
   const request = {
     id: randomUUID(),
     listingId: item.id,
-    type: data.type,
+    type,
     contact,
     status: "pending",
   };
-  inquiries.push(request);
-  return { id: request.id, status: request.status };
+  requests.push(request);
+  return { id: request.id, listingId: item.id, status: request.status };
+}
+
+export function reserve(data = {}) {
+  return record(data, "Reserve");
+}
+
+export function inquire(data = {}) {
+  check(["Reserve", "Inquire"].includes(data.type), "Choose a request type");
+  return record(data, data.type);
 }

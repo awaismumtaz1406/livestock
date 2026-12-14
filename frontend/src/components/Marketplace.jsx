@@ -42,10 +42,12 @@ function Summary({ item: i }) {
   return (
     <>
       <div className="badges">
-        <span>
-          <BadgeCheck />
-          {i.seller.verified ? "Verified Seller" : "New seller"}
-        </span>
+        {i.seller.verified ? (
+          <span><BadgeCheck /> Verified Seller</span>
+        ) : (
+          <span className="neutral">New seller</span>
+        )}
+        {i.status === "reserved" && <span className="neutral">Reserved</span>}
         {i.vaccinationStatus === "Vaccinated" && (
           <span>
             <ShieldCheck />
@@ -123,7 +125,7 @@ export default function Marketplace({
             <div className="body">
               <Summary item={i} />
               <button className="book" onClick={() => open(i)}>
-                View Details / Book Animal <ArrowUpRight />
+                {i.status === "reserved" ? "View details" : "Details & reservation"} <ArrowUpRight />
               </button>
             </div>
           </article>
@@ -177,7 +179,7 @@ function ListingForm({ data }) {
     </div>
   );
 }
-export function Dialog({ modal, data, close, posted }) {
+export function Dialog({ modal, data, close, posted, refresh }) {
   const ref = useRef(null);
   const selling = modal === "sell";
   const [item, update] = useState(selling ? null : modal);
@@ -194,22 +196,36 @@ export function Dialog({ modal, data, close, posted }) {
         .catch((e) => report(e.message));
     return () => node.close();
   }, [selling, modal]);
+  function markReserved() {
+    update((current) => ({ ...current, status: "reserved" }));
+    refresh();
+  }
   async function submit(e) {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget));
     wait(true);
     report("");
     try {
-      if (selling)
+      if (selling) {
+        const { farm, photo, ...listing } = values;
         posted(
           await api.create({
-            ...values,
-            seller: { name: values.farm },
-            images: [values.photo],
+            ...listing,
+            seller: { name: farm },
+            images: [photo],
           }),
         );
-      else confirm((await api.inquire({ ...values, listingId: item.id })).id);
+      } else {
+        const payload = { contact: values.contact, listingId: item.id };
+        const reserving = values.type === "Reserve";
+        const result = reserving
+          ? await api.reserve(payload)
+          : await api.inquire({ ...payload, type: "Inquire" });
+        if (reserving) markReserved();
+        confirm(result.id);
+      }
     } catch (e) {
+      if (e.status === 409) markReserved();
       report(e.message);
     } finally {
       wait(false);
@@ -243,7 +259,7 @@ export function Dialog({ modal, data, close, posted }) {
       {receipt ? (
         <p role="status">
           Request recorded · {receipt.slice(0, 8)}. Pending farm confirmation.
-          This demo does not contact the farm or hold the animal.
+          This demo does not notify the farm or take payment.
         </p>
       ) : (
         <form onSubmit={submit}>
@@ -254,7 +270,7 @@ export function Dialog({ modal, data, close, posted }) {
               <Choices
                 label="Request type"
                 name="type"
-                options={["Reserve", "Inquire"]}
+                options={item.status === "reserved" ? ["Inquire"] : ["Reserve", "Inquire"]}
               />
               <label>
                 Mobile number
@@ -276,7 +292,7 @@ export function Dialog({ modal, data, close, posted }) {
               ? "Submitting…"
               : selling
                 ? "Post listing"
-                : "Reserve / Inquire"}
+                : "Submit request"}
           </button>
         </form>
       )}

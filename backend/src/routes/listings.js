@@ -10,6 +10,9 @@ router.get("/listings/:id", async (req, res) =>
 router.post("/listings", async (req, res) =>
   res.status(201).json(await service.create(req.body)),
 );
+router.post("/orders/reserve", async (req, res) =>
+  res.status(201).json(await service.reserve(req.body)),
+);
 router.post("/inquiries", async (req, res) =>
   res.status(201).json(await service.inquire(req.body)),
 );

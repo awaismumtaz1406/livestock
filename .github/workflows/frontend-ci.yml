@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [development, production, main]
   push:
-    branches: [feature/*, development]
+    branches: [feature/*, development, production]
 
 jobs:
   quality:

@@ -9,6 +9,7 @@ const defaults = {
   search: "",
   category: "",
   city: "",
+  minPrice: "",
   maxPrice: "",
   sort: "newest",
   saved: false,
@@ -91,7 +92,7 @@ export default function App() {
         <Information />
       </main>
       {modal && (
-        <Dialog {...{ modal, data, posted }} close={() => open(null)} />
+        <Dialog {...{ modal, data, posted }} refresh={() => change({})} close={() => open(null)} />
       )}
     </>
   );

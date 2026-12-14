@@ -10,8 +10,12 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Sahiwal Cattle", { exact: true })).toBeVisible();
 });
-test("filters, saved animals, reservations and layout", async ({ page }) => {
+test("filters, saved animals and layout", async ({ page }) => {
   const button = (name) => page.getByRole("button", { name, exact: true });
+  await page.getByLabel("Maximum PKR price").fill("80000");
+  await expect(page.locator("article")).toHaveCount(1);
+  await button("Reset").click();
+  await expect(page.getByText("Sahiwal Cattle", { exact: true })).toBeVisible();
   await button("Goat").click();
   await expect(page.locator("article")).toHaveCount(1);
   await button("Favorite Beetal Goat").click();
@@ -28,11 +32,6 @@ test("filters, saved animals, reservations and layout", async ({ page }) => {
   await button("Reset").click();
   await page.getByRole("searchbox").fill("Beetal");
   await expect(page.locator("article")).toHaveCount(1);
-  await button("View Details / Book Animal").click();
-  await page.getByLabel("Mobile number").fill("03001234567");
-  await button("Reserve / Inquire").click();
-  await expect(page.getByText(/Request recorded/)).toBeVisible();
-  await button("Close").click();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -52,7 +51,7 @@ test("accessibility and navigation", async ({ page }) => {
     [],
   );
 });
-test("post a listing", async ({ page }, info) => {
+test("post and reserve a listing", async ({ page }, info) => {
   await page.getByText("Start selling").click();
   const title = "Sample " + info.project.name;
   for (const [name, value] of Object.entries({
@@ -70,4 +69,13 @@ test("post a listing", async ({ page }, info) => {
   await expect(page.locator("article").filter({hasText:title})).toContainText(title);
   await page.reload();
   await expect(page.getByText(title, { exact: true })).toBeVisible();
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await page.getByRole("searchbox").fill(title);
+  await expect(page.locator("article")).toHaveCount(1);
+  await button("Details & reservation").click();
+  await page.getByLabel("Mobile number").fill("03001234567");
+  await button("Submit request").click();
+  await expect(page.getByText(/Request recorded/)).toBeVisible();
+  await button("Close").click();
+  await expect(page.locator("article")).toContainText(["Reserved"]);
 });

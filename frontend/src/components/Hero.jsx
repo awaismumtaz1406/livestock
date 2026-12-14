@@ -1,4 +1,4 @@
-﻿import { Search, MapPin, SlidersHorizontal } from "lucide-react";
+﻿import { Search, MapPin, Banknote, ArrowRight } from "lucide-react";
 export const money = (n) => "PKR " + Number(n).toLocaleString("en-US");
 export default function Hero({
   filters: f,
@@ -31,7 +31,10 @@ export default function Hero({
         </div>
       </section>
       <section className="wrap filter" aria-label="Listing filters">
-        <div className="controls">
+        <form className="controls" role="search" onSubmit={(event) => {
+          event.preventDefault();
+          document.getElementById("explore").scrollIntoView();
+        }}>
           <label>
             <Search />
             <input
@@ -55,25 +58,18 @@ export default function Hero({
               ))}
             </select>
           </label>
-          <label className="range">
-            <SlidersHorizontal />
-            {f.maxPrice ? "Up to " + money(f.maxPrice) : "Any price"}
-            <input
-              aria-label="Maximum PKR price"
-              type="range"
-              min="0"
-              max="1000000"
-              step="5000"
-              value={f.maxPrice || 1000000}
-              onChange={(e) =>
-                change({
-                  maxPrice: e.target.value === "1000000" ? "" : e.target.value,
-                })
-              }
-            />
-          </label>
-          <button onClick={reset}>Reset</button>
-        </div>
+          <div className="range">
+            <Banknote />
+            <input type="number" min="0" placeholder="Min PKR"
+              aria-label="Minimum PKR price" value={f.minPrice}
+              onChange={(e) => change({ minPrice: e.target.value })} />
+            –
+            <input type="number" min={f.minPrice || 0} placeholder="Max PKR"
+              aria-label="Maximum PKR price" value={f.maxPrice}
+              onChange={(e) => change({ maxPrice: e.target.value })} />
+          </div>
+          <button className="solid">Search <ArrowRight /></button>
+        </form>
         <div className="pills">
           {["", ...categories].map((c) => (
             <button
@@ -84,6 +80,7 @@ export default function Hero({
               {c || "All"}
             </button>
           ))}
+          <button className="reset" onClick={reset}>Reset</button>
         </div>
       </section>
     </>
