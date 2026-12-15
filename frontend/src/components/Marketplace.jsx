@@ -156,7 +156,6 @@ function ListingForm({ data }) {
         ["ageMonths", "Age (months)", "number"],
         ["weightKg", "Live weight (kg)", "number"],
         ["price", "Price (PKR)", "number"],
-        ["farm", "Farm name"],
         ["photo", "Photo URL (HTTPS)", "url"],
       ].map(([name, label, type]) => (
         <label key={name}>
@@ -171,7 +170,7 @@ function ListingForm({ data }) {
         </label>
       ))}
       <Choices label="Category" name="category" options={data.categories} />
-      <Choices label="City" name="city" options={data.cities} />
+
       <Choices
         label="Vaccination"
         name="vaccinationStatus"
@@ -180,7 +179,7 @@ function ListingForm({ data }) {
     </div>
   );
 }
-export function Dialog({ modal, data, close, posted, refresh }) {
+export function Dialog({ user, modal, data, close, posted, refresh }) {
   const ref = useRef(null);
   const selling = modal === "sell";
   const [item, update] = useState(selling ? null : modal);
@@ -208,11 +207,10 @@ export function Dialog({ modal, data, close, posted, refresh }) {
     report("");
     try {
       if (selling) {
-        const { farm, photo, ...listing } = values;
+        const { photo, ...listing } = values;
         posted(
           await api.create({
             ...listing,
-            seller: { name: farm },
             images: [photo],
           }),
         );
@@ -257,10 +255,10 @@ export function Dialog({ modal, data, close, posted, refresh }) {
           </ul>
         </>
       )}
-      {receipt ? (
+      {!user ? <a className="solid action" href="/login">Log in to continue</a> : receipt ? (
         <p role="status">
           Request recorded · {receipt.slice(-8)}. Pending farm confirmation.
-          This demo does not notify the farm or take payment.
+          No payment was taken.
         </p>
       ) : (
         <form onSubmit={submit}>
@@ -285,7 +283,8 @@ export function Dialog({ modal, data, close, posted, refresh }) {
             </>
           )}
           <p className="note">
-            Demo only. Use sample data. Entries are saved in MongoDB.
+            {selling ? "Publishing for " + user.sellerProfile.farmName + " in " + user.sellerProfile.city
+              : "Use sample details. Your name and mobile number are shared with the seller when you reserve."}
           </p>
           {error && <p role="alert">{error}</p>}
           <button className="solid" disabled={busy}>

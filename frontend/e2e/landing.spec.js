@@ -1,12 +1,8 @@
 import { test, expect } from "@playwright/test";
+import { randomBytes, createHash } from "node:crypto";
+import User from "../../backend/src/models/User.js";
 import AxeBuilder from "@axe-core/playwright";
 test.beforeEach(async ({ page }) => {
-  await page.route("http://localhost:3000/api/v1/**", async (route) => {
-    const response = await route.fetch({
-      url: route.request().url().replace("localhost:3000", "127.0.0.1:31972"),
-    });
-    await route.fulfill({ response });
-  });
   await page.goto("/");
   await expect(page.getByText("Sahiwal Cattle", { exact: true })).toBeVisible();
 });
@@ -52,7 +48,43 @@ test("accessibility and navigation", async ({ page }) => {
   );
 });
 test("post and reserve a listing", async ({ page }, info) => {
-  await page.getByText("Start selling").click();
+  const name = info.project.name;
+  const database = process.env.E2E_DATABASE;
+  if (!/^e2e_[a-f0-9-]{36}$/.test(database)) throw new Error("Test database required");
+  const db = User.db;
+  await db.openUri("mongodb://127.0.0.1:27017/" + database);
+  const roles = {};
+  try {
+    for (const role of ["seller", "admin", "buyer"]) {
+      const value = randomBytes(32).toString("hex");
+      await User.create({
+        email: name + role + "@example.org", role, name: name + role, emailVerifiedAt: new Date(),
+        sessionHash: createHash("sha256").update(value).digest("hex"),
+        sessionExpires: new Date(Date.now() + 600000),
+      });
+      roles[role] = { name: "airtel_session", value, url: "http://127.0.0.1:4173", httpOnly: true };
+    }
+  } finally {
+    await db.close();
+  }
+  await page.context().addCookies([roles.seller]);
+  await page.goto("/seller");
+  await expect(page.getByRole("heading", { name: "Seller center" })).toBeVisible();
+  await page.getByLabel("Farm name").fill("Sample farm " + name);
+  await page.getByLabel("City", { exact: true }).fill("Lahore");
+  await page.getByText("Submit for review").click();
+  await expect(page.locator(".state")).toHaveText("pending");
+  await page.context().addCookies([roles.admin]);
+  await page.goto("/admin");
+  const farm = page.locator(".panel").filter({ hasText: "Sample farm " + name });
+  await expect(farm).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await farm.getByLabel("Decision").selectOption("verified");
+  await farm.getByText("Save decision").click();
+  await expect(farm).toHaveCount(0);
+  await page.context().addCookies([roles.seller]);
+  await page.goto("/seller");
+  await page.getByText("New listing").click();
   const title = "Sample " + info.project.name;
   for (const [name, value] of Object.entries({
     title,
@@ -60,14 +92,14 @@ test("post and reserve a listing", async ({ page }, info) => {
     price: "130000",
     ageMonths: "18",
     weightKg: "270",
-    farm: "Sample farm",
     photo: "https://example.org/photo.jpg",
   })) {
     await page.locator("input[name=" + name + "]").fill(value);
   }
   await page.getByText("Post listing").click();
-  await expect(page.locator("article").filter({hasText:title})).toContainText(title);
-  await page.reload();
+  await expect(page.locator(".record").filter({ hasText: title })).toBeVisible();
+  await page.context().addCookies([roles.buyer]);
+  await page.goto("/");
   await expect(page.getByText(title, { exact: true })).toBeVisible();
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page.getByRole("searchbox").fill(title);
@@ -78,6 +110,11 @@ test("post and reserve a listing", async ({ page }, info) => {
   await expect(page.getByText(/Request recorded/)).toBeVisible();
   await button("Close").click();
   await expect(page.locator("article")).toContainText(["Reserved"]);
+  await page.goto("/account");
+  await expect(page.locator(".record")).toContainText(title);
+  await page.context().addCookies([roles.seller]);
+  await page.goto("/seller");
+  await expect(page.getByText(/03001234567/)).toBeVisible();
 });
 
 test("directory, guides, help and footer navigation", async ({ page }) => {
@@ -99,8 +136,8 @@ test("directory, guides, help and footer navigation", async ({ page }) => {
   await checkPage();
   await page.getByText("For sellers").click();
   await page.getByRole("main").getByText("List an animal").click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByLabel("Close", { exact: true }).click();
+  await expect(page).toHaveURL(/\/seller$/);
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
   await nav.getByText("Help").click();
   await checkPage();
   await page.getByLabel("Search questions").fill("zzzzz");

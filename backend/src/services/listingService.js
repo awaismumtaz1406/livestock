@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { isObjectIdOrHexString } from "mongoose";
 import AnimalListing, { categories } from "../models/AnimalListing.js";
 import Inquiry from "../models/Inquiry.js";
@@ -93,7 +92,9 @@ export async function find(id) {
   return present(item);
 }
 
-export async function create(data = {}) {
+export async function create(data = {}, seller) {
+  check(seller.role === "seller" && seller.sellerProfile.verificationStatus === "verified",
+    "Your farm must be approved before publishing.", 403);
   const { category, vaccinationStatus, images } = data;
   check(categories.includes(category), "Invalid category");
   check(["Vaccinated", "Unknown"].includes(vaccinationStatus), "Invalid vaccination status");
@@ -109,20 +110,13 @@ export async function create(data = {}) {
     };
   });
 
-  // Until authentication, a submitted farm name must never claim a verified identity.
-  const farmName = field(data.seller?.name, "farm");
-  const city = field(data.city, "city");
-  const seller = new User({
-    name: farmName, email: randomUUID() + "@example.invalid", role: "seller",
-    sellerProfile: { farmName, city },
-  });
+  const city = seller.sellerProfile.city;
   const item = new AnimalListing({
     sellerId: seller._id, category, city, vaccinationStatus, images: photos,
     title: field(data.title, "title"), breed: field(data.breed, "breed"),
     ageMonths: number(data.ageMonths, "age"), weightKg: number(data.weightKg, "weight"),
     price: number(data.price, "price"),
   });
-  await seller.save();
   await item.save();
   item.sellerId = seller;
   return present(item);
@@ -136,21 +130,22 @@ function phone(data) {
   return contact;
 }
 
-export async function reserve(data = {}) {
+export async function reserve(data = {}, buyer) {
   const buyerPhone = phone(data);
-  const buyerName = data.buyerName == null ? undefined : field(data.buyerName, "buyer name");
+  const buyerName = buyer.name;
   const { listingId } = data;
   const listing = await AnimalListing.findOneAndUpdate(
-    { _id: listingId, status: "available" },
+    { _id: listingId, status: "available", sellerId: { $ne: buyer._id } },
     { $set: { status: "reserved" } },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!listing) {
     check(await AnimalListing.exists({ _id: listingId }), "Listing not found", 404);
+    check(!(await AnimalListing.exists({ _id: listingId, sellerId: buyer._id })), "You cannot reserve your own animal.", 403);
     check(false, "Animal already reserved or sold", 409);
   }
   const order = new Order({
-    listingId, sellerId: listing.sellerId, amount: listing.price, buyerName, buyerPhone,
+    listingId, buyerId: buyer._id, sellerId: listing.sellerId, amount: listing.price, buyerName, buyerPhone,
   });
   try {
     await order.save();
@@ -168,8 +163,8 @@ export async function reserve(data = {}) {
   return { id: order.id, listingId, status: "pending" };
 }
 
-export async function inquire(data = {}) {
-  if (data.type === "Reserve") return reserve(data);
+export async function inquire(data = {}, buyer) {
+  if (data.type === "Reserve") return reserve(data, buyer);
   check(data.type === "Inquire", "Choose a request type");
   const contact = phone(data);
   const { listingId } = data;

@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 import { randomUUID } from "node:crypto";
 
-process.env.E2E_DATABASE = "e2e_" + randomUUID();
+if (!process.env.TEST_WORKER_INDEX) process.env.E2E_DATABASE = "e2e_" + randomUUID();
 
 export default defineConfig({
   globalTeardown: "../backend/src/scripts/cleanupE2E.js",

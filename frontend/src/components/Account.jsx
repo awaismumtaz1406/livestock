@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BadgeCheck, Eye, EyeOff, MailCheck, LogOut } from "lucide-react";
+import { ArrowRight, BadgeCheck, Eye, EyeOff, MailCheck } from "lucide-react";
 import { api } from "../services/api";
 import "./account.css";
 
@@ -7,6 +7,8 @@ export const accountPages = {
   "/signup": "Sign up",
   "/login": "Log in",
   "/verify-email": "Verify email",
+  "/admin": "Admin review",
+  "/seller": "Seller center",
   "/account": "My account",
 };
 
@@ -64,10 +66,7 @@ export default function Account({ path, user }) {
     setError("");
     setNotice("");
     try {
-      if (user && !creating) {
-        await api.auth("logout", {});
-        location.replace("/login");
-      } else if (signup) {
+      if (signup) {
         const result = await api.auth(recipient ? "resend" : "signup", { email: recipient || values.email });
         setDelivery(result.delivery);
         setCooldown(60);
@@ -80,7 +79,7 @@ export default function Account({ path, user }) {
         setVerified(result.email);
       } else {
         await api.auth("login", values);
-        location.replace("/account");
+        location.replace(["/seller", "/admin"].includes(path) ? path : "/account");
       }
     } catch (err) {
       if (err.code === "RATE_LIMITED") {
@@ -95,18 +94,6 @@ export default function Account({ path, user }) {
   let content;
   if (user === undefined && !creating) {
     content = <p role="status">Checking your session…</p>;
-  } else if (user && !creating) {
-    content = <>
-      <h1>My account</h1>
-      <dl>
-        <dt>Name</dt><dd>{user.name}</dd>
-        <dt>Email</dt><dd>{user.email}</dd>
-        <dt>Account type</dt><dd>{user.role === "seller" ? "Seller" : "Buyer"}</dd>
-      </dl>
-      <p className="confirmed"><BadgeCheck />Email verified</p>
-      <a href="/#explore">Explore livestock <ArrowRight /></a>
-      <button disabled={busy || cooldown > 0}><LogOut />Log out</button>
-    </>;
   } else if (recipient) {
     content = <>
       <MailCheck className="mail-icon" />
@@ -138,7 +125,7 @@ export default function Account({ path, user }) {
     content = <>
       <h1>Log in</h1>
       {verified ? <p className="confirmed"><BadgeCheck />Email verified. Log in to continue.</p>
-        : <p>Welcome back. Enter your account details.</p>}
+        : <p>{path === "/seller" ? "Log in to register your farm or manage your listings." : "Welcome back. Enter your account details."}</p>}
       <label>Email address<input type="email" name="email" defaultValue={verified} autoComplete="username" required maxLength={254} /></label>
       <Password />
       <button className="solid" disabled={busy || cooldown > 0}>{busy ? "Signing in…" : "Log in"} <ArrowRight /></button>
@@ -147,7 +134,10 @@ export default function Account({ path, user }) {
     </>;
   }
   return <section className="wrap account">
-    <div className="account-photo" aria-hidden="true" />
+    <div className="account-photo" aria-hidden="true">
+      <div><span>Pakistan?s livestock marketplace</span>
+      <strong>From the farm<br />to your herd.</strong></div>
+    </div>
     <form key={verified || recipient || path} onSubmit={submit}>
       <div className="eyebrow">Online Airtel</div>
       {content}

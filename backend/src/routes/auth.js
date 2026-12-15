@@ -1,19 +1,20 @@
 import { Router, json } from "express";
 import cookieParser from "cookie-parser";
 import { guard, fields, reject, limit, authError } from "../middleware/authGuard.js";
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { env } from "../config/env.js";
 import User from "../models/User.js";
 import { delivery, sendVerification } from "../services/mail.js";
 
+import { cookie, digest, requireUser, sessionToken } from "../middleware/session.js";
+import workspace from "./workspace.js";
+
 const router = Router();
 const minute = 60_000;
 const lifetime = 7 * 24 * 60 * minute;
-const cookie = env.production ? "__Host-airtel" : "airtel_session";
 const options = { httpOnly: true, secure: env.production, sameSite: "lax", path: "/" };
 const randomToken = () => randomBytes(32).toString("hex");
-const digest = value => createHash("sha256").update(value).digest("hex");
 const derive = promisify(scrypt);
 const key = (password, salt) => derive(password, salt, 64, {
   N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024,
@@ -27,7 +28,7 @@ function emailOf(value) {
 }
 
 function profile(user) {
-  return { id: user.id, email: user.email, name: user.name, role: user.role, emailVerifiedAt: user.emailVerifiedAt };
+  return { id: user.id, email: user.email, name: user.name, role: user.role, sellerProfile: user.role === "seller" ? user.sellerProfile : undefined, emailVerifiedAt: user.emailVerifiedAt };
 }
 
 router.use(guard, json({ limit: "4kb", inflate: false }), cookieParser());
@@ -114,19 +115,8 @@ router.post("/login", limit(15), fields("email", "password"), byAccount, async (
   res.cookie(cookie, token, { ...options, maxAge: lifetime }).json({ user: profile(user) });
 });
 
-function sessionToken(req) {
-  const value = req.cookies[cookie];
-  return typeof value === "string" && /^[a-f0-9]{64}$/.test(value) ? value : null;
-}
-
-router.get("/me", async (req, res) => {
-  const token = sessionToken(req);
-  const user = token && await User.findOne({
-    sessionHash: digest(token), sessionExpires: { $gt: new Date() }, emailVerifiedAt: { $ne: null },
-  });
-  if (!user) return reject(res, "SESSION_REQUIRED");
-  res.json({ user: profile(user) });
-});
+router.get("/me", requireUser, (req, res) => res.json({ user: profile(req.user) }));
+router.use("/workspace", workspace);
 
 router.post("/logout", fields(), async (req, res) => {
   const token = sessionToken(req);

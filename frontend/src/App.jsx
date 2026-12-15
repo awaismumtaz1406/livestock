@@ -3,6 +3,7 @@ import Header, { Footer, pages, path } from "./components/Header";
 import Hero from "./components/Hero";
 import Marketplace, { Dialog } from "./components/Marketplace";
 import { Breeds, Guide, Help, Missing } from "./components/Information";
+import Workspace from "./components/Workspace";
 import Account, { accountPages } from "./components/Account";
 import { api } from "./services/api";
 
@@ -101,7 +102,12 @@ export default function App() {
   function reset() {
     change(defaults);
   }
+  function sell() {
+    if (path === "/seller" && user?.sellerProfile?.verificationStatus === "verified") open("sell");
+    else location.assign("/seller");
+  }
   function posted(item) {
+    if (path === "/seller") return location.reload();
     if (!home) return location.assign("/#explore");
     receive((old) => ({ ...old, items: [item, ...old.items] }));
     reset();
@@ -112,7 +118,6 @@ export default function App() {
     <>
       <Header
         user={user}
-        sell={() => open("sell")}
         reset={reset}
         count={saved.length}
         saved={filters.saved}
@@ -132,13 +137,15 @@ export default function App() {
             )}
           />
         </> : path === "/breeds" ? <Breeds />
-          : path === "/how-it-works" ? <Guide sell={() => open("sell")} />
+          : path === "/how-it-works" ? <Guide sell={sell} />
           : path === "/help" ? <Help />
+          : user && accountPages[path] && path !== "/verify-email"
+            ? <Workspace key={user.id} path={["/login", "/signup"].includes(path) ? "/account" : path} {...{ user, sell }} />
           : accountPages[path] ? <Account path={path} user={user} /> : <Missing />}
       </main>
-      <Footer reset={reset} categories={data.categories} sell={() => open("sell")} />
+      <Footer user={user} reset={reset} categories={data.categories} />
       {modal && (
-        <Dialog {...{ modal, data, posted }} refresh={() => change({})} close={() => open(null)} />
+        <Dialog {...{ modal, data, posted, user }} refresh={() => change({})} close={() => open(null)} />
       )}
     </>
   );

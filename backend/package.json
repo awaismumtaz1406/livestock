@@ -11,7 +11,8 @@
     "dev": "node --watch src/server.js",
     "lint": "eslint . --max-warnings 0",
     "test": "node --test",
-    "seed": "node src/scripts/seed.js"
+    "seed": "node src/scripts/seed.js",
+    "grant-admin": "node src/scripts/grantAdmin.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

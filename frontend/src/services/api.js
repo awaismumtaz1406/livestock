@@ -1,7 +1,6 @@
-﻿const base = import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1";
-async function request(path, body, signal) {
+﻿async function request(path, body, signal) {
   const res = await fetch(
-    (path.startsWith("/auth/") ? "/api/v1" : base) + path,
+    "/api/v1" + path,
     body
       ? {
           method: "POST",
@@ -19,6 +18,7 @@ async function request(path, body, signal) {
   return data;
 }
 export const api = {
+  workspace: (action, data) => request("/auth/workspace/" + action, data),
   auth: (action, data) => request("/auth/" + action, data),
   list: (params, signal) =>
     request("/listings?" + new URLSearchParams(params), null, signal),

@@ -25,4 +25,6 @@ const orderSchema = new Schema({
   },
 }, { timestamps: true });
 
+orderSchema.index({ buyerId: 1, createdAt: -1 });
+orderSchema.index({ sellerId: 1, createdAt: -1 });
 export default model("Order", orderSchema);

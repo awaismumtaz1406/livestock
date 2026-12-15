@@ -11,11 +11,11 @@ const explore = "/#explore";
 
 function Brand() {
   return <a className="brand" href="/" aria-label="Online Airtel home">
-    <Sprout aria-hidden="true" />onlineairtel<span>.</span>
+    <Sprout aria-hidden="true" />Online Airtel
   </a>;
 }
 
-export default function Header({ user, sell, count, saved, showSaved, reset }) {
+export default function Header({ user, count, saved, showSaved, reset }) {
   return (
     <header id="top">
       <div className="wrap row">
@@ -34,35 +34,36 @@ export default function Header({ user, sell, count, saved, showSaved, reset }) {
         <a className="account-link" href={user ? "/account" : "/login"} aria-label={user ? "My account" : "Log in"}>
           <UserRound /><span>{user ? "My account" : "Log in"}</span>
         </a>
-        <button className="solid" onClick={sell}><Plus />Start selling</button>
+        {user?.role === "admin" ? <a className="solid portal" href="/admin">Admin review</a>
+          : <a className="solid portal" href="/seller"><Plus />{user?.role === "seller" ? "Seller center" : "Start selling"}</a>}
       </div>
     </header>
   );
 }
 
-export function Footer({ sell, categories, reset }) {
+export function Footer({ user, categories, reset }) {
   return (
     <footer>
       <div className="wrap">
         <div className="footer-links">
           <div>
             <Brand />
-            <p>Explore livestock from farms across Pakistan. Compare breeds, prices and locations in one place.</p>
+            <p>Discover livestock across Pakistan. Compare animals, reserve a listing or register your farm.</p>
           </div>
           <div>
             <h2>Marketplace</h2>
             <a href={explore} onClick={path === "/" ? reset : undefined}>All listings</a>
             <a href="/breeds">Browse breeds</a>
-            <button onClick={sell}>List an animal</button>
-            <a href="/account">My account</a>
+            <a href="/how-it-works">Buying guide</a>
           </div>
           {categories.length > 0 && <div>
             <h2>Livestock</h2>
             {categories.map(c => <a key={c} href={"/?category=" + encodeURIComponent(c) + "#explore"}>{c}</a>)}
           </div>}
           <div>
-            <h2>Guides & help</h2>
-            <a href="/how-it-works">Buying guide</a>
+            <h2>Account & help</h2>
+            <a href={user ? "/account" : "/signup"}>{user ? "Account overview" : "Create account"}</a>
+            <a href={user?.role === "admin" ? "/admin" : "/seller"}>{user?.role === "admin" ? "Review applications" : "Sell livestock"}</a>
             <a href="/how-it-works?for=sellers">Selling guide</a>
             <a href="/help">Common questions</a>
           </div>

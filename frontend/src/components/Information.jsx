@@ -38,13 +38,13 @@ export function Breeds() {
 const buying = [
   ["Find an animal", "Filter by breed, city and price. Open a listing to compare its age, weight and asking price."],
   ["Save your shortlist", "Tap the heart on a listing to save it in this browser. Use the heart in the header to see your favorites."],
-  ["Try a reservation", "Choose Reserve in the listing and submit a sample mobile number. The animal will show as reserved. No payment is taken or message sent."],
+  ["Try a reservation", "Log in and choose Reserve in the listing and submit a sample mobile number. The animal will show as reserved. The seller can see the request. No payment is collected."],
 ];
 
 const selling = [
-  ["Prepare your listing", "Gather the breed, age in months, live weight in kilograms and asking price in PKR."],
-  ["Add a photo and farm details", "Use an HTTPS link to a photo you own. Enter a sample farm name, choose a city and select the vaccination status."],
-  ["Publish and check", "Post the listing, then open it in Explore to check the details. New listings carry a New seller badge. Editing and account management are coming later."],
+  ["Register your farm", "Log in and open the seller center. Submit your farm name and city for admin approval. You can still reserve animals while you wait."],
+  ["Add a photo and farm details", "After approval, add a photo link, breed, age, weight, vaccination status and price in PKR."],
+  ["Publish and check", "Post the listing, then open it in Explore to check the details. Track incoming reservations in the seller center."],
 ];
 
 export function Guide({ sell }) {
@@ -79,10 +79,10 @@ export function Guide({ sell }) {
 const questions = [
   ["How can I find livestock near me?", "Choose a city in Explore, then narrow the results by category or price. Search also matches breeds and farm names."],
   ["Where are my favorites saved?", "Favorites are saved in this browser on this device. Clearing site data removes them."],
-  ["What happens when I reserve an animal?", "The listing becomes reserved and a pending order is saved. Another buyer cannot reserve it again. Reservations persist after refresh. The demo never charges you or notifies a farm."],
+  ["What happens when I reserve an animal?", "The listing becomes reserved and a pending order is saved. Another buyer cannot reserve it again. Reservations persist after refresh. The seller can see your reservation and contact details. No payment is collected."],
   ["Can I ask about an animal without reserving it?", "Yes. Open the listing, choose Inquire and submit a sample mobile number. The demo records the inquiry and leaves availability unchanged."],
-  ["What does Verified Seller mean?", "The badge marks sample farms in this demo. It does not guarantee animal health, vaccination records or seller identity."],
-  ["How do I post a listing?", "Select Start selling. Enter sample details, include an HTTPS photo link and choose Post listing. The listing is public immediately."],
+  ["What does Verified Seller mean?", "The badge marks an approved farm or a seeded demo farm. It does not guarantee animal health, vaccination records or seller identity."],
+  ["How do I post a listing?", "Register your farm in the seller center. Once approved, select New listing, include an HTTPS photo link and choose Post listing. The listing is public immediately."],
   ["What information should I enter?", "Use fictional details only. Listings, inquiries and reservations are saved in the database. Avoid personal phone numbers, addresses or identity documents."],
 ];
 
