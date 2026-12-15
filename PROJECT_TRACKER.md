@@ -47,3 +47,9 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - Standalone MongoDB uses a conditional release on order-write failure. A crash between writes can leave an unmatched hold. Use transactions on a replica set before taking real payments.
 - Local checks passed for both linters, Vite build, two backend tests and six desktop and mobile Playwright tests including axe. Tests use isolated databases. CI workflows include MongoDB. Remote CI remains unverified.
 - Verified seven live listings at http://localhost:5173 and a persisted Marecha camel reservation after reload and reseeding. Local release path is feature/connect-mongodb to development to production (staging).
+
+## Phase 6 ? Public marketplace pages ? 2026-12-15
+
+- Added /breeds, /how-it-works and /help with shared responsive navigation, category links and a footer. Breed cards open filtered MongoDB listings. The directory covers the seven demo breeds.
+- Buyer and seller guides, searchable questions, favorites and the listing form work without an account. The production host must serve index.html for frontend routes on direct visits.
+- Next phase covers signup, login, session management, account recovery and listing ownership. Keep using sample data until access controls are ready.

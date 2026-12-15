@@ -1,32 +1,73 @@
-﻿import { Heart, Plus } from "lucide-react";
-export default function Header({ sell, count, saved, showSaved }) {
+import { Heart, Plus, ArrowUp, Sprout } from "lucide-react";
+
+export const pages = {
+  "/": "Explore",
+  "/breeds": "Browse breeds",
+  "/how-it-works": "How it works",
+  "/help": "Help",
+};
+export const path = window.location.pathname.replace(/\/+$/, "") || "/";
+const explore = "/#explore";
+
+function Brand() {
+  return <a className="brand" href="/" aria-label="Online Airtel home">
+    <Sprout aria-hidden="true" />onlineairtel<span>.</span>
+  </a>;
+}
+
+export default function Header({ sell, count, saved, showSaved, reset }) {
   return (
-    <header>
+    <header id="top">
       <div className="wrap row">
-        <a className="brand" href="#">
-          onlineairtel<span>.</span>
-        </a>
-        <nav>
-          <a href="#explore">Explore</a>
-          <a href="#how">How it works</a>
+        <Brand />
+        <nav aria-label="Main">
+          {Object.entries(pages).map(([url, label]) => (
+            <a key={url} href={url === "/" ? explore : url}
+              onClick={url === "/" && path === "/" ? reset : undefined}
+              aria-current={path === url ? "page" : undefined}>{label}</a>
+          ))}
         </nav>
-        <button
-          className="saved"
-          aria-label={"Favorites " + count}
-          aria-pressed={saved}
-          onClick={() => {
-            showSaved();
-            document.querySelector("#explore").scrollIntoView();
-          }}
-        >
-          <Heart />
-          {count || null}
+        <button className="saved" aria-label={"Favorites " + count}
+          aria-pressed={saved} onClick={showSaved}>
+          <Heart />{count || null}
         </button>
-        <button className="solid" onClick={sell}>
-          <Plus />
-          Start selling
-        </button>
+        <button className="solid" onClick={sell}><Plus />Start selling</button>
       </div>
     </header>
+  );
+}
+
+export function Footer({ sell, categories, reset }) {
+  return (
+    <footer>
+      <div className="wrap">
+        <div className="footer-links">
+          <div>
+            <Brand />
+            <p>Explore livestock from farms across Pakistan. Compare breeds, prices and locations in one place.</p>
+          </div>
+          <div>
+            <h2>Marketplace</h2>
+            <a href={explore} onClick={path === "/" ? reset : undefined}>All listings</a>
+            <a href="/breeds">Browse breeds</a>
+            <button onClick={sell}>List an animal</button>
+          </div>
+          {categories.length > 0 && <div>
+            <h2>Livestock</h2>
+            {categories.map(c => <a key={c} href={"/?category=" + encodeURIComponent(c) + "#explore"}>{c}</a>)}
+          </div>}
+          <div>
+            <h2>Guides & help</h2>
+            <a href="/how-it-works">Buying guide</a>
+            <a href="/how-it-works?for=sellers">Selling guide</a>
+            <a href="/help">Common questions</a>
+          </div>
+        </div>
+        <div className="row copyright">
+          <p>© {new Date().getFullYear()} Online Airtel · Demo marketplace</p>
+          <a href="#top">Back to top <ArrowUp /></a>
+        </div>
+      </div>
+    </footer>
   );
 }

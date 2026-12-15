@@ -79,3 +79,34 @@ test("post and reserve a listing", async ({ page }, info) => {
   await button("Close").click();
   await expect(page.locator("article")).toContainText(["Reserved"]);
 });
+
+test("directory, guides, help and footer navigation", async ({ page }) => {
+  const nav = page.getByRole("navigation", { name: "Main" });
+  async function checkPage() {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
+  }
+  await nav.getByText("Browse breeds").click();
+  await checkPage();
+  await page.getByRole("button", { name: "Goat", exact: true }).click();
+  await expect(page.locator(".breed")).toHaveCount(2);
+  await page.locator(".breed").filter({ hasText: "Beetal" }).click();
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator("article")).toContainText("Beetal Goat");
+  await nav.getByText("How it works").click();
+  await checkPage();
+  await page.getByText("For sellers").click();
+  await page.getByRole("main").getByText("List an animal").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByLabel("Close", { exact: true }).click();
+  await nav.getByText("Help").click();
+  await checkPage();
+  await page.getByLabel("Search questions").fill("zzzzz");
+  await page.getByText("Clear search").click();
+  await page.getByText("Where are my favorites saved?").click();
+  await expect(page.getByText(/Clearing site data/)).toBeVisible();
+  await page.locator("footer").getByText("Sheep").click();
+  await expect(page.locator("article")).toContainText("Kajli Sheep");
+});

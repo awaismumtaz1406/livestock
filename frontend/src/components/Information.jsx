@@ -1,39 +1,113 @@
-﻿import { Search, ShieldCheck, Handshake } from "lucide-react";
-export default function Information() {
-  return (
-    <section id="how">
-      <div className="wrap">
-        <h2>How it works</h2>
-        <div className="grid">
-          {[
-            [
-              Search,
-              "01 · Find or list",
-              "Compare breeds and prices, or post your animal with a recent farm photo.",
-            ],
-            [
-              ShieldCheck,
-              "02 · Check health",
-              "Ask for vaccination records and arrange an independent vet check. Sellers should share dated reports.",
-            ],
-            [
-              Handshake,
-              "03 · Agree on pickup",
-              "Request a visit, confirm the animal in person and agree on pickup with the farm.",
-            ],
-          ].map(([Icon, title, text]) => (
-            <div key={title}>
-              <Icon />
-              <h3>{title}</h3>
-              {text}
-            </div>
-          ))}
-        </div>
-        <p>
-          Demo marketplace. Verification badges are examples. Vet checks, health
-          guarantees and bookings require confirmation from the farm.
-        </p>
+import { useState } from "react";
+import { ArrowUpRight, ArrowRight, Plus, Search, CheckCircle2 } from "lucide-react";
+
+const breeds = [
+  ["Sahiwal", "Cattle", 0], ["Beetal", "Goat", 1], ["Kajli", "Sheep", 2],
+  ["Nili-Ravi", "Buffalo", 3], ["Marecha", "Camel", 4],
+  ["Cholistani", "Cattle", 5], ["Kamori", "Goat", 1],
+];
+
+function Intro({ label, title, children }) {
+  return <div className="intro">
+    <div className="eyebrow">{label}</div>
+    <h1>{title}</h1>
+    <p>{children}</p>
+  </div>;
+}
+
+export function Breeds() {
+  const [category, choose] = useState("All");
+  return <section className="wrap inside">
+    <Intro label="Breed directory" title="Browse breeds">
+      Choose a breed to see matching listings across Pakistan. Photos are illustrative.
+    </Intro>
+    <div className="pills directory">
+      {["All", ...new Set(breeds.map(([, type]) => type))].map(type =>
+        <button key={type} aria-pressed={category === type} onClick={() => choose(type)}>{type}</button>)}
+    </div>
+    <div className="grid">
+      {breeds.filter(([, type]) => category === "All" || category === type).map(([name, type, i]) =>
+        <a className="breed" key={name} href={"/?search=" + encodeURIComponent(name) + "&category=" + type + "#explore"}>
+          <div style={{backgroundPosition: (i % 2) * 100 + "% " + Math.floor(i / 2) * 50 + "%"}} />
+          <small>{type}</small><h2>{name}</h2><ArrowUpRight />
+        </a>)}
+    </div>
+  </section>;
+}
+
+const buying = [
+  ["Find an animal", "Filter by breed, city and price. Open a listing to compare its age, weight and asking price."],
+  ["Save your shortlist", "Tap the heart on a listing to save it in this browser. Use the heart in the header to see your favorites."],
+  ["Try a reservation", "Choose Reserve in the listing and submit a sample mobile number. The animal will show as reserved. No payment is taken or message sent."],
+];
+
+const selling = [
+  ["Prepare your listing", "Gather the breed, age in months, live weight in kilograms and asking price in PKR."],
+  ["Add a photo and farm details", "Use an HTTPS link to a photo you own. Enter a sample farm name, choose a city and select the vaccination status."],
+  ["Publish and check", "Post the listing, then open it in Explore to check the details. New listings carry a New seller badge. Editing and account management are coming later."],
+];
+
+export function Guide({ sell }) {
+  const seller = new URLSearchParams(location.search).get("for") === "sellers";
+  return <section className="wrap inside guide">
+    <div>
+      <Intro label="Marketplace guide" title="How it works">
+        {seller ? "From farm details to a published listing." : "From your first search to a reservation."}
+      </Intro>
+      <div className="switcher">
+        <a href="/how-it-works" aria-current={!seller ? "page" : undefined}>For buyers</a>
+        <a href="?for=sellers" aria-current={seller ? "page" : undefined}>For sellers</a>
       </div>
-    </section>
-  );
+      <ol>
+        {(seller ? selling : buying).map(([title, text]) =>
+          <li key={title}><h2>{title}</h2><p>{text}</p></li>)}
+      </ol>
+      {seller ? <button className="solid action" onClick={sell}>List an animal <ArrowRight /></button>
+        : <a className="solid action" href="/#explore">Explore livestock <ArrowRight /></a>}
+    </div>
+    <aside>
+      <div className="portrait" style={{backgroundPosition: seller ? "0% 0%" : "100% 100%"}} />
+      <h2>Before you {seller ? "publish" : "reserve"}</h2>
+      {(seller ? ["Use sample farm details", "Check the price in PKR", "Test your photo link"] :
+        ["Check the listing status", "Review the farm and city", "Use a sample phone number"]).map(text =>
+          <p key={text}><CheckCircle2 />{text}</p>)}
+      <a href="/help">Common questions <ArrowUpRight /></a>
+    </aside>
+  </section>;
+}
+
+const questions = [
+  ["How can I find livestock near me?", "Choose a city in Explore, then narrow the results by category or price. Search also matches breeds and farm names."],
+  ["Where are my favorites saved?", "Favorites are saved in this browser on this device. Clearing site data removes them."],
+  ["What happens when I reserve an animal?", "The listing becomes reserved and a pending order is saved. Another buyer cannot reserve it again. Reservations persist after refresh. The demo never charges you or notifies a farm."],
+  ["Can I ask about an animal without reserving it?", "Yes. Open the listing, choose Inquire and submit a sample mobile number. The demo records the inquiry and leaves availability unchanged."],
+  ["What does Verified Seller mean?", "The badge marks sample farms in this demo. It does not guarantee animal health, vaccination records or seller identity."],
+  ["How do I post a listing?", "Select Start selling. Enter sample details, include an HTTPS photo link and choose Post listing. The listing is public immediately."],
+  ["What information should I enter?", "Use fictional details only. Listings, inquiries and reservations are saved in the database. Avoid personal phone numbers, addresses or identity documents."],
+];
+
+export function Help() {
+  const [query, setQuery] = useState("");
+  const matches = questions.filter(pair => pair.join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  return <section className="wrap inside help">
+    <div>
+      <Intro label="Help center" title="How can we help?">Search common questions about buying, selling and saving listings.</Intro>
+      <label><Search /><input type="search" placeholder="Search questions" aria-label="Search questions"
+        value={query} onChange={e => setQuery(e.target.value)} /></label>
+      <a href="/how-it-works">Read the marketplace guide <ArrowRight /></a>
+    </div>
+    <div>
+      {matches.map(([title, text]) => <details key={title}>
+        <summary>{title}<Plus /></summary><p>{text}</p>
+      </details>)}
+      {!matches.length && <div role="status">No questions found. <button onClick={() => setQuery("")}>Clear search</button></div>}
+    </div>
+  </section>;
+}
+
+export function Missing() {
+  return <section className="wrap inside">
+    <Intro label="404" title="Page not found">This link may have changed.</Intro>
+    <a className="solid action" href="/">Return home <ArrowRight /></a>
+  </section>;
 }

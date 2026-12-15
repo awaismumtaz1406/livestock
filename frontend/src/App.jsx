@@ -1,8 +1,8 @@
 ﻿import { useState, useEffect } from "react";
-import Header from "./components/Header";
+import Header, { Footer, pages, path } from "./components/Header";
 import Hero from "./components/Hero";
 import Marketplace, { Dialog } from "./components/Marketplace";
-import Information from "./components/Information";
+import { Breeds, Guide, Help, Missing } from "./components/Information";
 import { api } from "./services/api";
 
 const defaults = {
@@ -14,8 +14,17 @@ const defaults = {
   sort: "newest",
   saved: false,
 };
+const params = new URLSearchParams(location.search);
+const home = path === "/";
+document.title = (home ? "Livestock marketplace" : pages[path] || "Page not found") + " | Online Airtel";
+
 export default function App() {
-  const [filters, set] = useState(defaults);
+  const [filters, set] = useState({
+    ...defaults,
+    search: params.get("search") || "",
+    category: params.get("category") || "",
+    saved: params.get("saved") === "1",
+  });
   const [data, receive] = useState({ items: [], categories: [], cities: [] });
   const [message, report] = useState("Loading listings…");
   const [modal, open] = useState(null);
@@ -26,7 +35,11 @@ export default function App() {
       return [];
     }
   });
+  useEffect(() => {
+    if (location.hash === "#explore") document.getElementById("explore")?.scrollIntoView();
+  }, []);
   function change(patch) {
+    if (location.search) history.replaceState(null, "", "/" + location.hash);
     set((prev) => ({ ...prev, ...patch }));
   }
   function toggle(id) {
@@ -47,7 +60,7 @@ export default function App() {
     );
     const timer = setTimeout(() => {
       api
-        .list(params, controller.signal)
+        .list(home ? params : { limit: 1 }, controller.signal)
         .then((result) => {
           receive(result);
           report("");
@@ -65,9 +78,10 @@ export default function App() {
     };
   }, [filters]);
   function reset() {
-    set({ ...defaults });
+    change(defaults);
   }
   function posted(item) {
+    if (!home) return location.assign("/#explore");
     receive((old) => ({ ...old, items: [item, ...old.items] }));
     reset();
     open(null);
@@ -77,20 +91,29 @@ export default function App() {
     <>
       <Header
         sell={() => open("sell")}
+        reset={reset}
         count={saved.length}
         saved={filters.saved}
-        showSaved={() => change({ saved: !filters.saved })}
+        showSaved={() => {
+          if (!home) return location.assign("/?saved=1#explore");
+          change({ ...defaults, saved: !filters.saved });
+          document.getElementById("explore").scrollIntoView();
+        }}
       />
       <main>
-        <Hero {...{ filters, change, data, reset }} />
-        <Marketplace
-          {...{ filters, change, saved, toggle, open, reset, message }}
-          items={data.items.filter(
-            (i) => !filters.saved || saved.includes(i.id),
-          )}
-        />
-        <Information />
+        {home ? <>
+          <Hero {...{ filters, change, data, reset }} />
+          <Marketplace
+            {...{ filters, change, saved, toggle, open, reset, message }}
+            items={data.items.filter(
+              (i) => !filters.saved || saved.includes(i.id),
+            )}
+          />
+        </> : path === "/breeds" ? <Breeds />
+          : path === "/how-it-works" ? <Guide sell={() => open("sell")} />
+          : path === "/help" ? <Help /> : <Missing />}
       </main>
+      <Footer reset={reset} categories={data.categories} sell={() => open("sell")} />
       {modal && (
         <Dialog {...{ modal, data, posted }} refresh={() => change({})} close={() => open(null)} />
       )}

@@ -337,25 +337,6 @@ dialog form button {
 .book {
   border-color: #143d2d;
 }
-#how {
-  background: #0f2e22;
-  color: white;
-  padding: 60px 0;
-}
-#how .grid {
-  margin: 32px 0;
-  color: #e2ebe3;
-}
-#how svg {
-  width: 32px;
-  height: 32px;
-  color: #ffda91;
-}
-#how p {
-  font-size: 14px;
-  border-top: 1px solid #ffffff45;
-  padding-top: 20px;
-}
 body:has(dialog[open]) {
   overflow: hidden;
 }
