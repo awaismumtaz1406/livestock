@@ -6,7 +6,7 @@ export const notFoundHandler = (req, res) => {
 };
 
 export const errorHandler = (err, _req, res, _next) => {
-  console.error(err);
+  if (!err.status || err.status >= 500) console.error(err.name, err.code || "Request failed");
   const status = Number.isInteger(err.status) ? err.status : 500;
 
   res.status(status).json({

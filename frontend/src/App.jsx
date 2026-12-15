@@ -3,6 +3,7 @@ import Header, { Footer, pages, path } from "./components/Header";
 import Hero from "./components/Hero";
 import Marketplace, { Dialog } from "./components/Marketplace";
 import { Breeds, Guide, Help, Missing } from "./components/Information";
+import Account, { accountPages } from "./components/Account";
 import { api } from "./services/api";
 
 const defaults = {
@@ -16,9 +17,29 @@ const defaults = {
 };
 const params = new URLSearchParams(location.search);
 const home = path === "/";
-document.title = (home ? "Livestock marketplace" : pages[path] || "Page not found") + " | Online Airtel";
+document.title = (home ? "Livestock marketplace" : pages[path] || accountPages[path] || "Page not found") + " | Online Airtel";
 
 export default function App() {
+  const [user, setUser] = useState(undefined);
+  useEffect(() => {
+    let active = true;
+    async function refreshUser() {
+      try {
+        const result = await api.auth("me");
+        if (active) setUser(result.user);
+      } catch {
+        if (active) setUser(null);
+      }
+    }
+    refreshUser();
+    window.addEventListener("focus", refreshUser);
+    window.addEventListener("pageshow", refreshUser);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshUser);
+      window.removeEventListener("pageshow", refreshUser);
+    };
+  }, []);
   const [filters, set] = useState({
     ...defaults,
     search: params.get("search") || "",
@@ -90,6 +111,7 @@ export default function App() {
   return (
     <>
       <Header
+        user={user}
         sell={() => open("sell")}
         reset={reset}
         count={saved.length}
@@ -111,7 +133,8 @@ export default function App() {
           />
         </> : path === "/breeds" ? <Breeds />
           : path === "/how-it-works" ? <Guide sell={() => open("sell")} />
-          : path === "/help" ? <Help /> : <Missing />}
+          : path === "/help" ? <Help />
+          : accountPages[path] ? <Account path={path} user={user} /> : <Missing />}
       </main>
       <Footer reset={reset} categories={data.categories} sell={() => open("sell")} />
       {modal && (

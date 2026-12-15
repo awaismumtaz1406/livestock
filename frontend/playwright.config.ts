@@ -13,11 +13,12 @@ export default defineConfig({
   webServer: [
     {
       command: "node ../backend/src/scripts/seed.js && node ../backend/src/server.js",
-      env: { PORT: "31972", MONGODB_URI: "mongodb://127.0.0.1:27017/" + process.env.E2E_DATABASE },
+      env: { PORT: "31972", WEB_ORIGIN: "http://127.0.0.1:4173", MAIL_MODE: "local", NODE_ENV: "test", MONGODB_URI: "mongodb://127.0.0.1:27017/" + process.env.E2E_DATABASE },
       url: "http://127.0.0.1:31972/api/v1/health",
     },
     {
       command: "npm run preview -- --host 127.0.0.1",
+      env: { AUTH_API_PORT: "31972" },
       url: "http://127.0.0.1:4173",
       reuseExistingServer: false,
     },

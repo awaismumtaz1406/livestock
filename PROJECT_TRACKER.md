@@ -53,3 +53,12 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - Added /breeds, /how-it-works and /help with shared responsive navigation, category links and a footer. Breed cards open filtered MongoDB listings. The directory covers the seven demo breeds.
 - Buyer and seller guides, searchable questions, favorites and the listing form work without an account. The production host must serve index.html for frontend routes on direct visits.
 - Next phase covers signup, login, session management, account recovery and listing ownership. Keep using sample data until access controls are ready.
+
+## Phase 7 ? Account access and email verification ? 2026-12-15
+
+- Visit /signup and enter an email address. The single-use link expires after 30 minutes. The recipient chooses a name, buyer or seller role and password before signing in at /login. /account displays the current session's profile. Email verification is separate from seller verification.
+- MongoDB users store salted scrypt password hashes, email verification dates and hashes of verification and session tokens. Each account has one active seven-day session. Logging out invalidates that session.
+- The local preview uses MAIL_MODE=local in backend/.env. Open the newest matching text file in backend/.mail and paste its link into the browser. These messages contain private links. Keep the folder outside all public web roots. Both the folder and .env are ignored by Git.
+- For inbox delivery set MAIL_MODE=smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and MAIL_FROM in backend/.env or the hosting provider's secret settings. Set WEB_ORIGIN to the exact frontend origin without a trailing slash. Restart Express after changing settings. SMTP uses TLS on port 465 or STARTTLS on port 587.
+- In production set NODE_ENV=production, serve the UI over HTTPS and proxy /api/v1/auth to Express on the same origin. Configure the public marketplace VITE_API_URL separately. Verify sender delivery before inviting users. Multi-instance rate limiting and password recovery remain future work.
+- Both linters, the Vite build, three backend tests and ten Playwright tests passed. Verified live authentication in online_airtel with a temporary user, then removed it. External SMTP delivery remains untested. Cart and marketplace ownership are unchanged.

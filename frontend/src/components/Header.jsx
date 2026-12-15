@@ -1,4 +1,4 @@
-import { Heart, Plus, ArrowUp, Sprout } from "lucide-react";
+import { Heart, Plus, UserRound, ArrowUp, Sprout } from "lucide-react";
 
 export const pages = {
   "/": "Explore",
@@ -15,7 +15,7 @@ function Brand() {
   </a>;
 }
 
-export default function Header({ sell, count, saved, showSaved, reset }) {
+export default function Header({ user, sell, count, saved, showSaved, reset }) {
   return (
     <header id="top">
       <div className="wrap row">
@@ -31,6 +31,9 @@ export default function Header({ sell, count, saved, showSaved, reset }) {
           aria-pressed={saved} onClick={showSaved}>
           <Heart />{count || null}
         </button>
+        <a className="account-link" href={user ? "/account" : "/login"} aria-label={user ? "My account" : "Log in"}>
+          <UserRound /><span>{user ? "My account" : "Log in"}</span>
+        </a>
         <button className="solid" onClick={sell}><Plus />Start selling</button>
       </div>
     </header>
@@ -51,6 +54,7 @@ export function Footer({ sell, categories, reset }) {
             <a href={explore} onClick={path === "/" ? reset : undefined}>All listings</a>
             <a href="/breeds">Browse breeds</a>
             <button onClick={sell}>List an animal</button>
+            <a href="/account">My account</a>
           </div>
           {categories.length > 0 && <div>
             <h2>Livestock</h2>

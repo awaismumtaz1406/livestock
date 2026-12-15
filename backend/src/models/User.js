@@ -5,6 +5,12 @@ const userSchema = new Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   phone: String,
   passwordHash: { type: String, select: false },
+  emailVerifiedAt: Date,
+  verificationHash: { type: String, select: false },
+  verificationExpires: { type: Date, select: false },
+  verificationSentAt: { type: Date, select: false },
+  sessionHash: { type: String, select: false },
+  sessionExpires: { type: Date, select: false },
   role: { type: String, enum: ["buyer", "seller", "admin"], default: "buyer" },
   sellerProfile: {
     farmName: { type: String, trim: true },
@@ -15,5 +21,8 @@ const userSchema = new Schema({
     },
   },
 }, { timestamps: true });
+
+userSchema.index({ verificationHash: 1 }, { sparse: true, unique: true });
+userSchema.index({ sessionHash: 1 }, { sparse: true, unique: true });
 
 export default model("User", userSchema);
