@@ -1,14 +1,19 @@
 import { defineConfig } from "@playwright/test";
 
+import { randomUUID } from "node:crypto";
+
+process.env.E2E_DATABASE = "e2e_" + randomUUID();
+
 export default defineConfig({
+  globalTeardown: "../backend/src/scripts/cleanupE2E.js",
   testDir: "./e2e",
   use: {
     baseURL: "http://127.0.0.1:4173",
   },
   webServer: [
     {
-      command: "node ../backend/src/server.js",
-      env: { PORT: "31972" },
+      command: "node ../backend/src/scripts/seed.js && node ../backend/src/server.js",
+      env: { PORT: "31972", MONGODB_URI: "mongodb://127.0.0.1:27017/" + process.env.E2E_DATABASE },
       url: "http://127.0.0.1:31972/api/v1/health",
     },
     {

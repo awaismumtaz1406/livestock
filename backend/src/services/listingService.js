@@ -1,168 +1,179 @@
-﻿import { randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { isObjectIdOrHexString } from "mongoose";
+import AnimalListing, { categories } from "../models/AnimalListing.js";
+import Inquiry from "../models/Inquiry.js";
+import Order from "../models/Order.js";
+import User from "../models/User.js";
 
-const seeds = [
-  ["Sahiwal", "Cattle", 30, 485, 245000, "Lahore", "Ravi Cattle Farm"],
-  ["Beetal", "Goat", 16, 58, 78000, "Faisalabad", "Chenab Livestock"],
-  ["Kajli", "Sheep", 18, 64, 92000, "Multan", "Orchard Farm"],
-  ["Nili Ravi", "Buffalo", 42, 620, 365000, "Karachi", "Indus Dairy"],
-  ["Marecha", "Camel", 48, 530, 420000, "Bahawalpur", "Cholistan Ranch"],
-  ["Cholistani", "Cattle", 28, 415, 218000, "Islamabad", "Margalla Farms"],
-];
-const listings = seeds.map(
-  ([breed, category, ageMonths, weightKg, price, city, name], i) => ({
-    id: String(i + 1),
-    title: breed + " " + category,
-    breed,
-    category,
-    ageMonths,
-    weightKg,
-    price,
-    city,
-    vaccinationStatus: "Vaccinated",
-    status: "available",
-    seller: { name, verified: true },
-    images: ["/livestock.png#" + i],
-  }),
-);
-const requests = [];
 function check(condition, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), { status });
 }
+
 function field(value, label) {
-  check(
-    typeof value === "string" && value.trim() && value.length <= 120,
-    "Invalid " + label,
-  );
+  check(typeof value === "string" && value.trim() && value.length <= 120, "Invalid " + label);
   return value.trim();
 }
+
 function number(value, label, min = 1) {
   check(
-    (typeof value === "number" ||
-      (typeof value === "string" && /^\d+$/.test(value))) &&
-      Number.isSafeInteger(Number(value)) &&
-      Number(value) >= min,
+    (typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value))) &&
+      Number.isSafeInteger(Number(value)) && Number(value) >= min,
     "Invalid " + label,
   );
   return Number(value);
 }
-export function list({
-  search = "",
-  category = "",
-  city = "",
-  minPrice = 0,
-  maxPrice = Number.MAX_SAFE_INTEGER,
-  sort = "newest",
+
+const sellerFields = "name sellerProfile.farmName sellerProfile.verificationStatus";
+const verified = { role: "seller", "sellerProfile.verificationStatus": "verified" };
+
+function present(item) {
+  const { sellerId: seller, images } = item;
+  return {
+    id: item.id, title: item.title, breed: item.breed, category: item.category,
+    ageMonths: item.ageMonths, weightKg: item.weightKg, price: item.price,
+    city: item.city, vaccinationStatus: item.vaccinationStatus, status: item.status,
+    seller: {
+      name: seller?.sellerProfile.farmName || seller?.name || "Unknown farm",
+      verified: seller?.sellerProfile.verificationStatus === "verified",
+    },
+    images: [...images].sort((a, b) => b.isPrimary - a.isPrimary).map((photo) => photo.secureUrl),
+  };
+}
+
+export async function list({
+  search = "", category = "", city = "", minPrice = 0, maxPrice = Number.MAX_SAFE_INTEGER,
+  sort = "newest", page = 1, limit = 24,
 }) {
-  const low = number(minPrice, "minimum price", 0),
-    high = number(maxPrice, "maximum price", 0);
+  const low = number(minPrice, "minimum price", 0);
+  const high = number(maxPrice, "maximum price", 0);
+  page = number(page, "page");
+  limit = number(limit, "limit");
   check(
-    low <= high &&
+    low <= high && limit <= 100 && Number.isSafeInteger(page * limit) &&
       ["newest", "asc", "desc"].includes(sort) &&
-      [search, category, city].every((s) => typeof s === "string"),
+      [search, category, city].every((s) => typeof s === "string" && s.length <= 120),
     "Invalid filters",
   );
-  const items = listings.filter(
-    (l) =>
-      (!category || category === l.category) &&
-      (!city || city === l.city) &&
-      l.price >= low &&
-      l.price <= high &&
-      [l.title, l.breed, l.city, l.seller.name, l.category]
-        .join(" ")
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()),
-  );
-  if (sort !== "newest")
-    items.sort((a, b) => (a.price - b.price) * (sort === "asc" ? 1 : -1));
-  const count = (key) => new Set(listings.map((l) => l[key])).size;
-  return {
-    items,
-    stats: {
-      farms: new Set(
-        listings.filter((l) => l.seller.verified).map((l) => l.seller.name),
-      ).size,
-      breeds: new Set(
-        listings
-          .filter((l) => l.vaccinationStatus === "Vaccinated")
-          .map((l) => l.breed),
-      ).size,
-      cities: count("city"),
-    },
-    categories: [...new Set(seeds.map((s) => s[1]))],
-    cities: seeds.map((s) => s[5]),
-  };
-}
-export function find(id) {
-  const item = listings.find((l) => l.id === id);
-  check(item, "Listing not found", 404);
-  return item;
-}
-export function create(data = {}) {
-  const { category, city, vaccinationStatus } = data;
-  check(
-    seeds.some((s) => s[1] === category) && seeds.some((s) => s[5] === city),
-    "Invalid category or city",
-  );
-  check(
-    ["Vaccinated", "Unknown"].includes(vaccinationStatus),
-    "Invalid vaccination status",
-  );
-  check(
-    Array.isArray(data.images) && data.images.length > 0 &&
-      data.images.every((photo) =>
-        typeof photo === "string" && photo.length <= 2048 &&
-        URL.canParse(photo) && new URL(photo).protocol === "https:"
-      ),
-    "Provide HTTPS image URLs",
-  );
-  const item = {
-    id: randomUUID(),
-    title: field(data.title, "title"),
-    breed: field(data.breed, "breed"),
-    category,
-    city,
-    ageMonths: number(data.ageMonths, "age"),
-    weightKg: number(data.weightKg, "weight"),
-    price: number(data.price, "price"),
-    vaccinationStatus,
-    status: "available",
-    seller: { name: field(data.seller?.name, "farm"), verified: false },
-    images: [...data.images],
-  };
-  listings.unshift(item);
-  return item;
-}
-function record(data, type) {
-  check(typeof data.listingId === "string" && data.listingId.trim(), "Missing listing ID");
-  const item = find(data.listingId);
 
-  const contact = field(data.contact, "phone");
-  check(
-    /^(?:\+92|0)3\d{9}$/.test(contact),
-    "Enter a Pakistani mobile number like 03001234567",
-  );
-  // With MongoDB, condition the update on available status and
-  // insert the order in the same transaction.
-  if (type === "Reserve") {
-    check(item.status === "available", "Animal already reserved", 409);
-    item.status = "reserved";
+  const filter = { price: { $gte: low, $lte: high } };
+  if (category) filter.category = category;
+  if (city) filter.city = city;
+  if (search.trim()) {
+    const pattern = new RegExp(search.trim().replace(/[.*+?^$()|[\]\\]/g, "\\$&"), "i");
+    const sellers = await User.distinct("_id", { "sellerProfile.farmName": pattern });
+    filter.$or = [
+      { title: pattern }, { breed: pattern }, { city: pattern }, { category: pattern },
+      { sellerId: { $in: sellers } },
+    ];
   }
-  const request = {
-    id: randomUUID(),
-    listingId: item.id,
-    type,
-    contact,
-    status: "pending",
+  const order = sort === "newest" ? { createdAt: -1 } : { price: sort === "asc" ? 1 : -1 };
+  const [items, total, cities, breeds, farms] = await Promise.all([
+    AnimalListing.find(filter).sort({ ...order, _id: -1 }).skip((page - 1) * limit)
+      .limit(limit).populate("sellerId", sellerFields),
+    AnimalListing.countDocuments(filter),
+    AnimalListing.distinct("city"),
+    AnimalListing.distinct("breed", { vaccinationStatus: "Vaccinated" }),
+    User.countDocuments(verified),
+  ]);
+  return {
+    items: items.map(present), categories, cities,
+    stats: { farms, breeds: breeds.length, cities: cities.length },
+    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
   };
-  requests.push(request);
-  return { id: request.id, listingId: item.id, status: request.status };
 }
 
-export function reserve(data = {}) {
-  return record(data, "Reserve");
+function checkId(id) {
+  check(typeof id === "string" && isObjectIdOrHexString(id), "Listing not found", 404);
 }
 
-export function inquire(data = {}) {
-  check(["Reserve", "Inquire"].includes(data.type), "Choose a request type");
-  return record(data, data.type);
+export async function find(id) {
+  checkId(id);
+  const item = await AnimalListing.findById(id).populate("sellerId", sellerFields);
+  check(item, "Listing not found", 404);
+  return present(item);
+}
+
+export async function create(data = {}) {
+  const { category, vaccinationStatus, images } = data;
+  check(categories.includes(category), "Invalid category");
+  check(["Vaccinated", "Unknown"].includes(vaccinationStatus), "Invalid vaccination status");
+  check(Array.isArray(images) && images.length && images.length <= 20, "Provide 1–20 images");
+  const photos = images.map((photo, index) => {
+    const url = typeof photo === "string" ? photo : photo?.secureUrl;
+    check(typeof url === "string" && url.length <= 2048 && URL.canParse(url) &&
+      new URL(url).protocol === "https:", "Provide HTTPS image URLs");
+    return {
+      secureUrl: url,
+      publicId: photo.publicId == null ? undefined : field(photo.publicId, "public ID"),
+      isPrimary: index === Math.max(0, images.findIndex((p) => p?.isPrimary === true)),
+    };
+  });
+
+  // Until authentication, a submitted farm name must never claim a verified identity.
+  const farmName = field(data.seller?.name, "farm");
+  const city = field(data.city, "city");
+  const seller = new User({
+    name: farmName, email: randomUUID() + "@example.invalid", role: "seller",
+    sellerProfile: { farmName, city },
+  });
+  const item = new AnimalListing({
+    sellerId: seller._id, category, city, vaccinationStatus, images: photos,
+    title: field(data.title, "title"), breed: field(data.breed, "breed"),
+    ageMonths: number(data.ageMonths, "age"), weightKg: number(data.weightKg, "weight"),
+    price: number(data.price, "price"),
+  });
+  await seller.save();
+  await item.save();
+  item.sellerId = seller;
+  return present(item);
+}
+
+function phone(data) {
+  check(typeof data.listingId === "string" && data.listingId.trim(), "Missing listing ID");
+  checkId(data.listingId);
+  const contact = field(data.buyerPhone ?? data.contact, "phone");
+  check(/^(?:\+92|0)3\d{9}$/.test(contact), "Enter a Pakistani mobile number like 03001234567");
+  return contact;
+}
+
+export async function reserve(data = {}) {
+  const buyerPhone = phone(data);
+  const buyerName = data.buyerName == null ? undefined : field(data.buyerName, "buyer name");
+  const { listingId } = data;
+  const listing = await AnimalListing.findOneAndUpdate(
+    { _id: listingId, status: "available" },
+    { $set: { status: "reserved" } },
+    { new: true },
+  );
+  if (!listing) {
+    check(await AnimalListing.exists({ _id: listingId }), "Listing not found", 404);
+    check(false, "Animal already reserved or sold", 409);
+  }
+  const order = new Order({
+    listingId, sellerId: listing.sellerId, amount: listing.price, buyerName, buyerPhone,
+  });
+  try {
+    await order.save();
+  } catch (error) {
+    // Standalone MongoDB has no multi-document transactions. Check uncertain writes
+    // before releasing only the hold that this request acquired.
+    if (!(await Order.exists({ _id: order._id }))) {
+      await AnimalListing.updateOne(
+        { _id: listingId, status: "reserved", updatedAt: listing.updatedAt },
+        { $set: { status: "available" } },
+      );
+      throw error;
+    }
+  }
+  return { id: order.id, listingId, status: "pending" };
+}
+
+export async function inquire(data = {}) {
+  if (data.type === "Reserve") return reserve(data);
+  check(data.type === "Inquire", "Choose a request type");
+  const contact = phone(data);
+  const { listingId } = data;
+  check(await AnimalListing.exists({ _id: listingId }), "Listing not found", 404);
+  const request = await Inquiry.create({ listingId, contact });
+  return { id: request.id, listingId, status: "pending" };
 }

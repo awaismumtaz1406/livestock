@@ -12,5 +12,6 @@ const parsePort = (value) => {
 };
 
 export const env = {
+  mongodbUri: process.env.MONGODB_URI,
   port: parsePort(process.env.PORT),
 };

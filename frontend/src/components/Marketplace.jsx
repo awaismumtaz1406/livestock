@@ -47,6 +47,7 @@ function Summary({ item: i }) {
         ) : (
           <span className="neutral">New seller</span>
         )}
+        {i.status === "sold" && <span className="neutral">Sold</span>}
         {i.status === "reserved" && <span className="neutral">Reserved</span>}
         {i.vaccinationStatus === "Vaccinated" && (
           <span>
@@ -125,7 +126,7 @@ export default function Marketplace({
             <div className="body">
               <Summary item={i} />
               <button className="book" onClick={() => open(i)}>
-                {i.status === "reserved" ? "View details" : "Details & reservation"} <ArrowUpRight />
+                {i.status !== "available" ? "View details" : "Details & reservation"} <ArrowUpRight />
               </button>
             </div>
           </article>
@@ -258,7 +259,7 @@ export function Dialog({ modal, data, close, posted, refresh }) {
       )}
       {receipt ? (
         <p role="status">
-          Request recorded · {receipt.slice(0, 8)}. Pending farm confirmation.
+          Request recorded · {receipt.slice(-8)}. Pending farm confirmation.
           This demo does not notify the farm or take payment.
         </p>
       ) : (
@@ -270,7 +271,7 @@ export function Dialog({ modal, data, close, posted, refresh }) {
               <Choices
                 label="Request type"
                 name="type"
-                options={item.status === "reserved" ? ["Inquire"] : ["Reserve", "Inquire"]}
+                options={item.status !== "available" ? ["Inquire"] : ["Reserve", "Inquire"]}
               />
               <label>
                 Mobile number
@@ -284,7 +285,7 @@ export function Dialog({ modal, data, close, posted, refresh }) {
             </>
           )}
           <p className="note">
-            Demo only. Use sample data. Entries clear when the API restarts.
+            Demo only. Use sample data. Entries are saved in MongoDB.
           </p>
           {error && <p role="alert">{error}</p>}
           <button className="solid" disabled={busy}>

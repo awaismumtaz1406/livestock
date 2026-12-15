@@ -17,7 +17,7 @@ test("filters, saved animals and layout", async ({ page }) => {
   await button("Reset").click();
   await expect(page.getByText("Sahiwal Cattle", { exact: true })).toBeVisible();
   await button("Goat").click();
-  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator("article")).toHaveCount(2);
   await button("Favorite Beetal Goat").click();
   await page.reload();
   await expect(button("Favorite Beetal Goat")).toHaveAttribute(

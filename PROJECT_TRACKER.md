@@ -37,3 +37,13 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - Frontend CI uses Ubuntu 24.04 and installs Chromium with OS dependencies before both Playwright projects. Both quality workflows now also run on staging pushes.
 - Local checks passed for both linters, 2 backend tests, Vite build and 6 Chromium tests including axe on desktop and mobile.
 - Release path for this phase is feature/engaging-ui-api-sync → development → production (staging). Main remains locked.
+
+## Phase 5 ? MongoDB marketplace ? 2026-12-15
+
+- Set MONGODB_URI in the ignored backend/.env. Local development uses mongodb://127.0.0.1:27017/online_airtel. Run npm ci, npm run seed and npm run dev in backend, then npm ci and npm run dev in frontend.
+- GET /api/v1/health/db reports 200 when connected and 503 when disconnected. Listings use MongoDB IDs. Search, filters and sorting support page and limit (default 24, maximum 100) with pagination totals.
+- Five verified demo farms and seven listings use the bundled illustrative photos. Repeating the seed preserves reservations. New farm submissions receive unverified placeholder identities until authentication is available.
+- Reservations conditionally claim available animals. A successful receipt maps to a pending_payment order at the stored price. A repeat or sold animal returns 409. Inquiries persist separately. No payment is taken.
+- Standalone MongoDB uses a conditional release on order-write failure. A crash between writes can leave an unmatched hold. Use transactions on a replica set before taking real payments.
+- Local checks passed for both linters, Vite build, two backend tests and six desktop and mobile Playwright tests including axe. Tests use isolated databases. CI workflows include MongoDB. Remote CI remains unverified.
+- Verified seven live listings at http://localhost:5173 and a persisted Marecha camel reservation after reload and reseeding. Local release path is feature/connect-mongodb to development to production (staging).

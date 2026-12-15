@@ -9,6 +9,13 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-24.04
+    services:
+      mongo:
+        image: mongo:8
+        ports:
+          - 27017:27017
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/livestock_ci
     defaults:
       run:
         working-directory: backend
