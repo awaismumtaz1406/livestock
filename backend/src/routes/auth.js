@@ -1,6 +1,6 @@
-import { Router } from "express";
+import { Router, json } from "express";
 import cookieParser from "cookie-parser";
-import { rateLimit } from "express-rate-limit";
+import { guard, fields, reject, limit, authError } from "../middleware/authGuard.js";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { env } from "../config/env.js";
@@ -18,15 +18,11 @@ const derive = promisify(scrypt);
 const key = (password, salt) => derive(password, salt, 64, {
   N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024,
 });
-const limit = (count) => rateLimit({
-  windowMs: 15 * minute, limit: count, standardHeaders: true, legacyHeaders: false,
-  message: { message: "Too many attempts. Try again in 15 minutes." },
-});
-
 function emailOf(value) {
   if (typeof value !== "string") return null;
   const email = value.trim().toLowerCase();
-  return email.length <= 254 && /^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email)
+  return email.length <= 254 && !email.includes("..") && !email.startsWith(".") &&
+    !email.includes(".@") && email.split("@")[0].length <= 64 && /^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email)
     && !email.endsWith(".invalid") ? email : null;
 }
 
@@ -34,20 +30,11 @@ function profile(user) {
   return { id: user.id, email: user.email, name: user.name, role: user.role, emailVerifiedAt: user.emailVerifiedAt };
 }
 
-router.use(cookieParser(), (req, res, next) => {
-  res.set("Cache-Control", "no-store");
-  if (req.headers.origin && req.headers.origin !== env.webOrigin) {
-    return res.status(403).json({ message: "Unexpected request origin." });
-  }
-  if (req.method === "POST" && (!req.is("application/json") || !req.body)) {
-    return res.status(400).json({ message: "Expected JSON." });
-  }
-  next();
-});
+router.use(guard, json({ limit: "4kb", inflate: false }), cookieParser());
 
-router.post(["/signup", "/resend"], limit(10), async (req, res) => {
+router.post(["/signup", "/resend"], limit(10), fields("email"), async (req, res) => {
   const email = emailOf(req.body.email);
-  if (!email) return res.status(400).json({ message: "Enter a valid email address." });
+  if (!email) return reject(res, "INVALID_EMAIL");
   const token = randomToken();
   const verificationHash = digest(token);
   const accepted = () => res.status(202).json({ delivery });
@@ -74,21 +61,21 @@ router.post(["/signup", "/resend"], limit(10), async (req, res) => {
     await User.updateOne({ email, verificationHash }, {
       $unset: { verificationHash: 1, verificationExpires: 1, verificationSentAt: 1 },
     });
-    return res.status(503).json({ message: "Email delivery is unavailable. Please try again later." });
+    return reject(res, "DELIVERY_UNAVAILABLE");
   }
   return accepted();
 });
 
-router.post("/verify-email", limit(15), async (req, res) => {
+router.post("/verify-email", limit(15), fields("token", "name", "password", "role"), async (req, res) => {
   const { token, name, password, role } = req.body;
-  if (typeof name !== "string" || !name.trim() || name.length > 80 || !["buyer", "seller"].includes(role)) {
-    return res.status(400).json({ message: "Enter your name and choose buyer or seller." });
+  if (!name.trim() || /\p{Cc}/u.test(name) || name.length > 80 || !["buyer", "seller"].includes(role)) {
+    return reject(res, "INVALID_PROFILE");
   }
-  if (typeof password !== "string" || password.length < 15 || password.length > 128) {
-    return res.status(400).json({ message: "Use 15 to 128 characters for your password." });
+  if (!password.trim() || Array.from(password).length < 15 || password.length > 128) {
+    return reject(res, "INVALID_PASSWORD");
   }
-  const invalid = () => res.status(400).json({ message: "This link is invalid or expired. Request another link." });
-  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return invalid();
+  const invalid = () => reject(res, "INVALID_LINK");
+  if (!/^[a-f0-9]{64}$/.test(token)) return invalid();
   const pending = () => ({
     verificationHash: digest(token), emailVerifiedAt: null,
     verificationExpires: { $gt: new Date() },
@@ -104,15 +91,20 @@ router.post("/verify-email", limit(15), async (req, res) => {
   res.json({ email: user.email });
 });
 
-router.post("/login", limit(15), async (req, res) => {
+const byAccount = limit(10, {
+  keyGenerator: req => digest(req.body.email.trim().toLowerCase()),
+  skipSuccessfulRequests: true,
+});
+
+router.post("/login", limit(15), fields("email", "password"), byAccount, async (req, res) => {
   const email = emailOf(req.body.email);
   const { password } = req.body;
-  const invalid = () => res.status(401).json({ message: "Check your email and password, and verify your email before signing in." });
-  if (!email || typeof password !== "string" || password.length > 128) return invalid();
+  const invalid = () => reject(res, "INVALID_LOGIN");
+  if (!email || !password || password.length > 128) return invalid();
   const user = await User.findOne({ email, emailVerifiedAt: { $ne: null } }).select("+passwordHash");
   const [salt, expected] = user?.passwordHash?.split(":") || [randomToken()];
   const actual = await key(password, salt);
-  if (!expected || !timingSafeEqual(actual, Buffer.from(expected, "hex"))) return invalid();
+  if (!expected || !/^[a-f0-9]{128}$/.test(expected) || !timingSafeEqual(actual, Buffer.from(expected, "hex"))) return invalid();
 
   // A fresh login replaces the previous browser session for this account.
   const token = randomToken();
@@ -122,21 +114,29 @@ router.post("/login", limit(15), async (req, res) => {
   res.cookie(cookie, token, { ...options, maxAge: lifetime }).json({ user: profile(user) });
 });
 
+function sessionToken(req) {
+  const value = req.cookies[cookie];
+  return typeof value === "string" && /^[a-f0-9]{64}$/.test(value) ? value : null;
+}
+
 router.get("/me", async (req, res) => {
-  const token = req.cookies[cookie];
+  const token = sessionToken(req);
   const user = token && await User.findOne({
     sessionHash: digest(token), sessionExpires: { $gt: new Date() }, emailVerifiedAt: { $ne: null },
   });
-  if (!user) return res.status(401).json({ message: "Please log in." });
+  if (!user) return reject(res, "SESSION_REQUIRED");
   res.json({ user: profile(user) });
 });
 
-router.post("/logout", async (req, res) => {
-  const token = req.cookies[cookie];
+router.post("/logout", fields(), async (req, res) => {
+  const token = sessionToken(req);
   if (token) await User.updateOne({ sessionHash: digest(token) }, {
     $unset: { sessionHash: 1, sessionExpires: 1 },
   });
   res.clearCookie(cookie, options).json({ success: true });
 });
+
+router.use((_req, res) => res.status(404).json({ code: "NOT_FOUND", message: "Account route not found." }));
+router.use(authError);
 
 export default router;

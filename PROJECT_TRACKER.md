@@ -62,3 +62,10 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - For inbox delivery set MAIL_MODE=smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and MAIL_FROM in backend/.env or the hosting provider's secret settings. Set WEB_ORIGIN to the exact frontend origin without a trailing slash. Restart Express after changing settings. SMTP uses TLS on port 465 or STARTTLS on port 587.
 - In production set NODE_ENV=production, serve the UI over HTTPS and proxy /api/v1/auth to Express on the same origin. Configure the public marketplace VITE_API_URL separately. Verify sender delivery before inviting users. Multi-instance rate limiting and password recovery remain future work.
 - Both linters, the Vite build, three backend tests and ten Playwright tests passed. Verified live authentication in online_airtel with a temporary user, then removed it. External SMTP delivery remains untested. Cart and marketplace ownership are unchanged.
+
+## Phase 8 ? Account security and error handling ? 2026-12-15
+
+- MongoDB account routes accept only the expected string fields. The server constructs database filters. Object and array inputs, extra fields, malformed JSON and bodies over 4 KiB are rejected. Passwords retain punctuation and spaces.
+- Account routes run before public API logging and CORS. Structured warning events contain only a timestamp, scope, fixed event and error code. They indicate rejected input or requests, without attributing intent.
+- Signup and login show predefined errors. Invalid credentials and unverified accounts share INVALID_LOGIN. RATE_LIMITED includes a Retry-After header. Login has limits per client address and per normalized account. Verification removes the link token from the address bar. Reopen the original email link if you refresh before finishing.
+- Browser checks cover password hints, verification links, retry timers and login errors. Before deployment, configure the trusted proxy boundary and shared rate-limit storage, verify SMTP and review account enumeration through delivery timing. No production penetration test was performed.

@@ -53,3 +53,17 @@
   header .solid { padding-inline: 6px; }
   header .saved { gap: 1px; font-size: 12px; }
 }
+
+.account [role="alert"] {
+  background: #fff2ed;
+  color: #84201a;
+  padding: 12px 14px;
+  border-left: 3px solid currentColor;
+  margin: 0;
+}
+.account #password-help, .account .wait-time {
+  color: #42594d;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.account button:disabled { cursor: not-allowed; }

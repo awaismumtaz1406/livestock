@@ -10,8 +10,12 @@ async function request(path, body, signal) {
         }
       : { signal },
   );
-  const data = await res.json();
-  if (!res.ok) throw Object.assign(new Error(data.message || "Request failed"), { status: res.status });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) {
+    throw Object.assign(new Error(data?.message || "Service unavailable. Please try again."), {
+      status: res.status, code: data?.code, retryAfter: Number(res.headers.get("Retry-After")),
+    });
+  }
   return data;
 }
 export const api = {
