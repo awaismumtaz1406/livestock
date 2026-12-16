@@ -79,3 +79,11 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - No live admin was assigned. When authorized, use a dedicated email-verified buyer account. A trusted database operator can run npm run grant-admin -- <verified-buyer-email> from backend. This invalidates the existing session. Sign in again. Public signup cannot create admins.
 - Deployment change for this phase ? proxy all /api/v1 paths to Express on the same origin as the UI, before the index.html fallback. Local Vite uses AUTH_API_PORT (default 3000). WEB_ORIGIN must match the UI. The previous VITE_API_URL setting is obsolete.
 - Production work remains for real email delivery, admin MFA, independent farm verification practices, payments, reservation recovery, proxy and rate-limit configuration, backups and replacing demo data. Do not use demo verification badges as evidence of an identity check.
+
+## Phase 10 — Separate admin and marketplace access · 2026-12-16
+
+- /signup verifies a new email before saving a buyer or seller profile and a salted scrypt password hash. /login opens /account. Local verification messages are in backend/.mail. Configure SMTP for real delivery.
+- /admin has its own login and review queue. A local administrator was provisioned separately in MongoDB. Temporary credentials require replacement within 24 hours. Public signup cannot assign an administrator. No account credentials belong in this repository.
+- Admin authentication uses POST /api/v1/auth/admin/login, POST /api/v1/auth/admin/activate for initial rotation, GET /api/v1/auth/admin/me and POST /api/v1/auth/admin/logout. The admin cookie lasts one hour. Marketplace sessions last seven days. The two roles can sign in independently in one browser.
+- Each login checks the current MongoDB credential and role. Protected requests check a hashed session token, role, verification and expiration in MongoDB. Guests receive summary cards only. Listing details require a marketplace account.
+- Both linters, the frontend build, seven backend tests and ten desktop/mobile browser tests passed locally. Live guest requests to listing details and the review queue returned 401. Admin MFA, real email delivery and account recovery remain deployment work.

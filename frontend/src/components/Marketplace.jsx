@@ -38,10 +38,10 @@ function Photo({ item }) {
     />
   );
 }
-function Summary({ item: i }) {
+function Summary({ item: i, preview = false }) {
   return (
     <>
-      <div className="badges">
+      {!preview && i.seller && <div className="badges">
         {i.seller.verified ? (
           <span><BadgeCheck /> Verified Seller</span>
         ) : (
@@ -55,11 +55,11 @@ function Summary({ item: i }) {
             Vaccinated
           </span>
         )}
-      </div>
+      </div>}
       <h3>{i.title}</h3>
-      <div className="facts">
+      {!preview && i.seller && <div className="facts">
         {i.breed} · {i.ageMonths} months · {i.weightKg} kg
-      </div>
+      </div>}
       <div className="row price">
         <strong>{money(i.price)}</strong>
         <span>
@@ -71,6 +71,7 @@ function Summary({ item: i }) {
   );
 }
 export default function Marketplace({
+  signedIn,
   items,
   filters,
   change,
@@ -124,9 +125,9 @@ export default function Marketplace({
               <Heart />
             </button>
             <div className="body">
-              <Summary item={i} />
+              <Summary item={i} preview={!signedIn} />
               <button className="book" onClick={() => open(i)}>
-                {i.status !== "available" ? "View details" : "Details & reservation"} <ArrowUpRight />
+                {!signedIn ? "Sign up to see details" : i.status !== "available" ? "View details" : "Details & reservation"} <ArrowUpRight />
               </button>
             </div>
           </article>
@@ -182,7 +183,7 @@ function ListingForm({ data }) {
 export function Dialog({ user, modal, data, close, posted, refresh }) {
   const ref = useRef(null);
   const selling = modal === "sell";
-  const [item, update] = useState(selling ? null : modal);
+  const [item, update] = useState(null);
   const [receipt, confirm] = useState("");
   const [error, report] = useState("");
   const [busy, wait] = useState(false);
@@ -193,7 +194,7 @@ export function Dialog({ user, modal, data, close, posted, refresh }) {
       api
         .detail(modal.id)
         .then(update)
-        .catch((e) => report(e.message));
+        .catch((e) => e.status === 401 ? location.replace("/login") : report(e.message));
     return () => node.close();
   }, [selling, modal]);
   function markReserved() {
@@ -224,6 +225,7 @@ export function Dialog({ user, modal, data, close, posted, refresh }) {
         confirm(result.id);
       }
     } catch (e) {
+      if (e.status === 401) return location.replace("/login");
       if (e.status === 409) markReserved();
       report(e.message);
     } finally {
@@ -255,7 +257,7 @@ export function Dialog({ user, modal, data, close, posted, refresh }) {
           </ul>
         </>
       )}
-      {!user ? <a className="solid action" href="/login">Log in to continue</a> : receipt ? (
+      {!selling && !item ? <p role="status">{error || "Loading details…"}</p> : receipt ? (
         <p role="status">
           Request recorded · {receipt.slice(-8)}. Pending farm confirmation.
           No payment was taken.

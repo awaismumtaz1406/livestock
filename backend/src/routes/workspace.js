@@ -8,9 +8,9 @@ import AnimalListing from "../models/AnimalListing.js";
 import Order from "../models/Order.js";
 
 const router = Router();
-router.use(requireUser);
 
-router.get("/activity", async (req, res) => {
+
+router.get("/activity", requireUser, async (req, res) => {
   const id = req.user._id;
   const [listings, orders, incoming] = await Promise.all([
     AnimalListing.find({ sellerId: id }).select("title status price city").sort({ createdAt: -1 }).limit(50),
@@ -22,7 +22,7 @@ router.get("/activity", async (req, res) => {
   res.json({ listings, orders, incoming });
 });
 
-router.post("/apply", limit(8), fields("farmName", "city"), async (req, res) => {
+router.post("/apply", requireUser, limit(8), fields("farmName", "city"), async (req, res) => {
   const farmName = req.body.farmName.trim();
   const city = req.body.city.trim();
   if (!farmName || !city || farmName.length > 80 || city.length > 60) {

@@ -8,7 +8,7 @@ import { connectDB } from "../src/config/db.js";
 import { seedMarketplace } from "../src/scripts/fixtures.js";
 import AnimalListing from "../src/models/AnimalListing.js";
 import User from "../src/models/User.js";
-import { cookie, digest } from "../src/middleware/session.js";
+import { adminCookie, cookie, digest } from "../src/middleware/session.js";
 import { randomBytes } from "node:crypto";
 import Order from "../src/models/Order.js";
 
@@ -28,10 +28,10 @@ test("marketplace lifecycle and validation", async (t) => {
       name, role, email: name + "@example.org", emailVerifiedAt: new Date(),
       sessionHash: digest(token), sessionExpires: new Date(Date.now() + 60000),
     });
-    return { id: user.id, cookie: cookie + "=" + token };
+    return { id: user.id, cookie: (role === "admin" ? adminCookie : cookie) + "=" + token };
   }
   const seller = await identity("seller", "seller");
-  const buyer = await identity("buyer", "seller");
+  const buyer = await identity("buyer", "buyer");
   const admin = await identity("admin", "admin");
   async function call(path, status = 200, body, actor = buyer) {
     const res = await fetch(
@@ -49,6 +49,12 @@ test("marketplace lifecycle and validation", async (t) => {
   }
   assert.equal((await call("health/db")).connected, true);
   const page = await call("listings?category=Goat&limit=1&page=2&sort=asc");
+  const preview = (await call("listings", 200, undefined, null)).items[0];
+  assert.equal(preview.seller, undefined);
+  assert.equal(preview.weightKg, undefined);
+  await call("listings/" + preview.id, 401, undefined, null);
+  await call("listings/" + preview.id, 401, undefined, admin);
+  assert.ok((await call("listings/" + preview.id)).seller);
   assert.equal(page.items[0].breed, "Kamori");
   assert.equal(page.pagination.total, 2);
   await call("listings?limit=0", 400);
@@ -124,7 +130,7 @@ test("marketplace lifecycle and validation", async (t) => {
   assert.equal(persisted.sellerId.toString(), seller.id);
   assert.equal((await call(ws + "activity")).orders.length, 1);
   assert.equal((await call(ws + "activity", 200, undefined, seller)).incoming.length, 1);
-  assert.equal((await call(ws + "activity", 200, undefined, admin)).incoming.length, 0);
+  await call(ws + "activity", 401, undefined, admin);
   assert.equal(persisted.amount, item.price);
   assert.equal(persisted.status, "pending_payment");
   assert.equal(persisted.buyerPhone, request.contact);

@@ -17,6 +17,7 @@ const defaults = {
   saved: false,
 };
 const params = new URLSearchParams(location.search);
+const admin = path === "/admin";
 const home = path === "/";
 document.title = (home ? "Livestock marketplace" : pages[path] || accountPages[path] || "Page not found") + " | Online Airtel";
 
@@ -26,10 +27,10 @@ export default function App() {
     let active = true;
     async function refreshUser() {
       try {
-        const result = await api.auth("me");
+        const result = await api.auth(admin ? "admin/me" : "me");
         if (active) setUser(result.user);
       } catch {
-        if (active) setUser(null);
+        if (active) { setUser(null); open(null); }
       }
     }
     refreshUser();
@@ -75,7 +76,10 @@ export default function App() {
       report("Favorites are only available for this session.");
     }
   }
+  const ready = user !== undefined;
+  const identity = user?.id;
   useEffect(() => {
+    if (admin || !ready) return;
     const controller = new AbortController();
     const params = Object.fromEntries(
       Object.entries(filters).filter(([k, v]) => k !== "saved" && v !== ""),
@@ -98,7 +102,7 @@ export default function App() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [filters]);
+  }, [filters, identity, ready]);
   function reset() {
     change(defaults);
   }
@@ -116,7 +120,7 @@ export default function App() {
   }
   return (
     <>
-      <Header
+      {admin ? <header><div className="wrap row"><a className="brand" href="/admin">Online Airtel</a><a href="/">Marketplace</a></div></header> : <Header
         user={user}
         reset={reset}
         count={saved.length}
@@ -126,12 +130,14 @@ export default function App() {
           change({ ...defaults, saved: !filters.saved });
           document.getElementById("explore").scrollIntoView();
         }}
-      />
+      />}
       <main>
         {home ? <>
           <Hero {...{ filters, change, data, reset }} />
           <Marketplace
-            {...{ filters, change, saved, toggle, open, reset, message }}
+            signedIn={!!user}
+            {...{ filters, change, saved, toggle, reset, message }}
+            open={item => user ? open(item) : location.assign("/signup")}
             items={data.items.filter(
               (i) => !filters.saved || saved.includes(i.id),
             )}
@@ -143,8 +149,8 @@ export default function App() {
             ? <Workspace key={user.id} path={["/login", "/signup"].includes(path) ? "/account" : path} {...{ user, sell }} />
           : accountPages[path] ? <Account path={path} user={user} /> : <Missing />}
       </main>
-      <Footer user={user} reset={reset} categories={data.categories} />
-      {modal && (
+      {!admin && <Footer user={user} reset={reset} categories={data.categories} />}
+      {modal && user && (
         <Dialog {...{ modal, data, posted, user }} refresh={() => change({})} close={() => open(null)} />
       )}
     </>

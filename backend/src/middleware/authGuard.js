@@ -7,6 +7,7 @@ const errors = {
   INVALID_PROFILE: [400, "Enter your name and choose buyer or seller."],
   INVALID_PASSWORD: [400, "Use 15 to 128 characters, including at least one non-space character."],
   INVALID_LINK: [400, "This link is invalid or expired. Request another link."],
+  CHANGE_REQUIRED: [403, "Choose a new password to finish setting up your admin account."],
   INVALID_LOGIN: [401, "Check your email and password, and verify your email before signing in."],
   SESSION_REQUIRED: [401, "Please log in."],
   ORIGIN_BLOCKED: [403, "Open the account page on this site and try again."],

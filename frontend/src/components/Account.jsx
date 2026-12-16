@@ -39,6 +39,8 @@ function Password({ creating }) {
 }
 
 export default function Account({ path, user }) {
+  const admin = path === "/admin";
+  const [activate, setActivate] = useState(false);
   const creating = path === "/verify-email";
   const signup = path === "/signup";
   const [verified, setVerified] = useState("");
@@ -78,10 +80,14 @@ export default function Account({ path, user }) {
         document.title = "Log in | Online Airtel";
         setVerified(result.email);
       } else {
-        await api.auth("login", values);
+        await api.auth(admin ? (activate ? "admin/activate" : "admin/login") : "login", values);
         location.replace(["/seller", "/admin"].includes(path) ? path : "/account");
       }
     } catch (err) {
+      if (err.code === "CHANGE_REQUIRED") {
+        setActivate(true);
+        return;
+      }
       if (err.code === "RATE_LIMITED") {
         setCooldown(Math.min(900, Math.max(1, err.retryAfter || 60)));
       }
@@ -123,20 +129,27 @@ export default function Account({ path, user }) {
     </> : <><h1>Link missing</h1><a href="/signup">Request a new verification link</a></>;
   } else {
     content = <>
-      <h1>Log in</h1>
-      {verified ? <p className="confirmed"><BadgeCheck />Email verified. Log in to continue.</p>
+      <h1>{admin ? "Admin login" : "Log in"}</h1>
+      {admin ? <p>Only authorized administrators can review seller applications.</p> : verified ? <p className="confirmed"><BadgeCheck />Email verified. Log in to continue.</p>
         : <p>{path === "/seller" ? "Log in to register your farm or manage your listings." : "Welcome back. Enter your account details."}</p>}
       <label>Email address<input type="email" name="email" defaultValue={verified} autoComplete="username" required maxLength={254} /></label>
       <Password />
-      <button className="solid" disabled={busy || cooldown > 0}>{busy ? "Signing in…" : "Log in"} <ArrowRight /></button>
+      {activate && <>
+        <p className="confirmed">Replace your temporary password before opening the admin portal.</p>
+        <label>New password<input name="newPassword" type="password" autoComplete="new-password"
+          required minLength={15} maxLength={128} placeholder="At least 15 characters" /></label>
+      </>}
+      <button className="solid" disabled={busy || cooldown > 0}>{busy ? "Signing in…" : activate ? "Set password and log in" : "Log in"} <ArrowRight /></button>
+      {admin ? <a href="/login">User login</a> : <>
       <p>New to Online Airtel? <a href="/signup">Sign up</a></p>
       <a href="/signup">Resend verification email</a>
+      <a href="/admin">Admin portal</a></>}
     </>;
   }
   return <section className="wrap account">
     <div className="account-photo" aria-hidden="true">
-      <div><span>Pakistan?s livestock marketplace</span>
-      <strong>From the farm<br />to your herd.</strong></div>
+      <div><span>{admin ? "Administration" : "Pakistan’s livestock marketplace"}</span>
+      <strong>{admin ? <>Seller review<br />and approvals.</> : <>From the farm<br />to your herd.</>}</strong></div>
     </div>
     <form key={verified || recipient || path} onSubmit={submit}>
       <div className="eyebrow">Online Airtel</div>

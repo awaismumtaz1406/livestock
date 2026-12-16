@@ -83,7 +83,8 @@ export default function Workspace({ user, path, sell }) {
     let active = true;
     api.workspace(reviewing ? "reviews" : "activity")
       .then(result => { if (active) setData(result); })
-      .catch(err => { if (active) setError(err.message); });
+      .catch(err => { if (active && err.status === 401) location.reload();
+        else if (active) setError(err.message); });
     return () => { active = false; };
   }, [denied, reviewing, user.id]);
 
@@ -95,8 +96,8 @@ export default function Workspace({ user, path, sell }) {
     setError("");
     try {
       if (action === "logout") {
-        await api.auth("logout", {});
-        location.replace("/login");
+        await api.auth(admin ? "admin/logout" : "logout", {});
+        location.replace(admin ? "/admin" : "/login");
       } else {
         await api.workspace(action, values);
         location.reload();
@@ -113,7 +114,7 @@ export default function Workspace({ user, path, sell }) {
       <div className="identity"><b>{user.name.slice(0, 1).toUpperCase()}</b>
         <div><strong>{user.name}</strong><small>{user.role}</small></div>
       </div>
-      <a href="/account" aria-current={path === "/account" ? "page" : undefined}><UserRound />My account</a>
+      {!admin && <a href="/account" aria-current={path === "/account" ? "page" : undefined}><UserRound />My account</a>}
       {admin ? <a href="/admin" aria-current={reviewing ? "page" : undefined}><ShieldCheck />Admin review</a>
         : <a href="/seller" aria-current={selling ? "page" : undefined}><Building2 />Seller center</a>}
       <a href="/#explore"><ClipboardList />Browse livestock</a>

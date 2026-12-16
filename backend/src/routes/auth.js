@@ -1,13 +1,13 @@
 import { Router, json } from "express";
 import cookieParser from "cookie-parser";
 import { guard, fields, reject, limit, authError } from "../middleware/authGuard.js";
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import { randomBytes } from "node:crypto";
+import { validPassword, hashPassword, matchesPassword } from "../services/passwords.js";
 import { env } from "../config/env.js";
 import User from "../models/User.js";
 import { delivery, sendVerification } from "../services/mail.js";
 
-import { cookie, digest, requireUser, sessionToken } from "../middleware/session.js";
+import { adminCookie, cookie, digest, requireAdmin, requireUser, sessionToken } from "../middleware/session.js";
 import workspace from "./workspace.js";
 
 const router = Router();
@@ -15,10 +15,6 @@ const minute = 60_000;
 const lifetime = 7 * 24 * 60 * minute;
 const options = { httpOnly: true, secure: env.production, sameSite: "lax", path: "/" };
 const randomToken = () => randomBytes(32).toString("hex");
-const derive = promisify(scrypt);
-const key = (password, salt) => derive(password, salt, 64, {
-  N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024,
-});
 function emailOf(value) {
   if (typeof value !== "string") return null;
   const email = value.trim().toLowerCase();
@@ -72,7 +68,7 @@ router.post("/verify-email", limit(15), fields("token", "name", "password", "rol
   if (!name.trim() || /\p{Cc}/u.test(name) || name.length > 80 || !["buyer", "seller"].includes(role)) {
     return reject(res, "INVALID_PROFILE");
   }
-  if (!password.trim() || Array.from(password).length < 15 || password.length > 128) {
+  if (!validPassword(password)) {
     return reject(res, "INVALID_PASSWORD");
   }
   const invalid = () => reject(res, "INVALID_LINK");
@@ -82,10 +78,9 @@ router.post("/verify-email", limit(15), fields("token", "name", "password", "rol
     verificationExpires: { $gt: new Date() },
   });
   if (!(await User.exists(pending()))) return invalid();
-  const salt = randomToken();
-  const hash = await key(password, salt);
+  const passwordHash = await hashPassword(password);
   const user = await User.findOneAndUpdate(pending(), {
-    $set: { name: name.trim(), role, emailVerifiedAt: new Date(), passwordHash: salt + ":" + hash.toString("hex") },
+    $set: { name: name.trim(), role, emailVerifiedAt: new Date(), passwordHash },
     $unset: { verificationHash: 1, verificationExpires: 1, verificationSentAt: 1 },
   }, { returnDocument: "after" });
   if (!user) return invalid();
@@ -97,34 +92,58 @@ const byAccount = limit(10, {
   skipSuccessfulRequests: true,
 });
 
-router.post("/login", limit(15), fields("email", "password"), byAccount, async (req, res) => {
+const loginLimit = limit(15);
+const login = (admin, rotate = false) => async (req, res) => {
   const email = emailOf(req.body.email);
-  const { password } = req.body;
+  const { password, newPassword } = req.body;
   const invalid = () => reject(res, "INVALID_LOGIN");
   if (!email || !password || password.length > 128) return invalid();
-  const user = await User.findOne({ email, emailVerifiedAt: { $ne: null } }).select("+passwordHash");
-  const [salt, expected] = user?.passwordHash?.split(":") || [randomToken()];
-  const actual = await key(password, salt);
-  if (!expected || !/^[a-f0-9]{128}$/.test(expected) || !timingSafeEqual(actual, Buffer.from(expected, "hex"))) return invalid();
+  const account = {
+    email, emailVerifiedAt: { $ne: null },
+    role: admin ? "admin" : { $in: ["buyer", "seller"] },
+  };
+  const user = await User.findOne(account).select("+passwordHash +temporaryPasswordExpires");
+  if (!await matchesPassword(password, user?.passwordHash)) return invalid();
+  if (user.temporaryPasswordExpires) {
+    if (!admin || user.temporaryPasswordExpires <= new Date()) return invalid();
+    if (!rotate) return reject(res, "CHANGE_REQUIRED");
+    if (!validPassword(newPassword) || password === newPassword) return reject(res, "INVALID_PASSWORD");
+  } else if (rotate) return invalid();
 
-  // A fresh login replaces the previous browser session for this account.
   const token = randomToken();
-  await User.updateOne({ _id: user._id }, {
-    sessionHash: digest(token), sessionExpires: new Date(Date.now() + lifetime),
-  });
-  res.cookie(cookie, token, { ...options, maxAge: lifetime }).json({ user: profile(user) });
-});
+  const maxAge = admin ? 60 * minute : lifetime;
+  const update = { sessionHash: digest(token), sessionExpires: new Date(Date.now() + maxAge) };
+  if (rotate) update.passwordHash = await hashPassword(newPassword);
+  // Recheck the credential and role atomically before issuing the cookie.
+  const signedIn = await User.findOneAndUpdate({
+    ...account, _id: user._id, passwordHash: user.passwordHash,
+    temporaryPasswordExpires: rotate ? { $gt: new Date() } : null,
+  }, {
+    $set: update, ...(rotate && { $unset: { temporaryPasswordExpires: 1 } }),
+  }, { returnDocument: "after" });
+  if (!signedIn) return invalid();
+  res.cookie(admin ? adminCookie : cookie, token, { ...options, maxAge }).json({ user: profile(signedIn) });
+};
 
-router.get("/me", requireUser, (req, res) => res.json({ user: profile(req.user) }));
+const credentials = fields("email", "password");
+router.post("/login", loginLimit, credentials, byAccount, login(false));
+router.post("/admin/login", loginLimit, credentials, byAccount, login(true));
+router.post("/admin/activate", loginLimit, fields("email", "password", "newPassword"), byAccount, login(true, true));
+
+const me = (req, res) => res.json({ user: profile(req.user) });
+router.get("/me", requireUser, me);
+router.get("/admin/me", requireAdmin, me);
 router.use("/workspace", workspace);
 
-router.post("/logout", fields(), async (req, res) => {
-  const token = sessionToken(req);
-  if (token) await User.updateOne({ sessionHash: digest(token) }, {
-    $unset: { sessionHash: 1, sessionExpires: 1 },
-  });
-  res.clearCookie(cookie, options).json({ success: true });
-});
+const logout = name => async (req, res) => {
+  const token = sessionToken(req, name);
+  if (token) await User.updateOne({
+    sessionHash: digest(token), role: name === adminCookie ? "admin" : { $in: ["buyer", "seller"] },
+  }, { $unset: { sessionHash: 1, sessionExpires: 1 } });
+  res.clearCookie(name, options).json({ success: true });
+};
+router.post("/logout", fields(), logout(cookie));
+router.post("/admin/logout", fields(), logout(adminCookie));
 
 router.use((_req, res) => res.status(404).json({ code: "NOT_FOUND", message: "Account route not found." }));
 router.use(authError);

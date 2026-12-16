@@ -72,6 +72,7 @@ test("verified accounts, isolation, expiry and revocation", async t => {
   assert.equal(await User.countDocuments({ email }), 1);
   assert.deepEqual(await call("login", 401, { email, password: "wrong" }), pendingLogin);
   await call("login", 403, { email, password }, "", "https://other.example");
+  await call("admin/login", 401, { email, password });
   const login = await call("login", 200, { email, password });
   assert.match(login.cookie, /HttpOnly/);
   assert.match(login.cookie, /SameSite=Lax/);
@@ -85,6 +86,34 @@ test("verified accounts, isolation, expiry and revocation", async t => {
   assert.notEqual(stored.passwordHash, password);
   assert.ok(!cookie.includes(stored.sessionHash));
   assert.equal(stored.verificationHash, undefined);
+  const { hashPassword } = await import("../src/services/passwords.js");
+  const admin = { email: "operator@example.org", password: randomUUID() };
+  const credentials = { ...admin, newPassword: randomUUID() };
+  await User.create({
+    name: "Operator", email: admin.email, role: "admin", emailVerifiedAt: new Date(),
+    passwordHash: await hashPassword(admin.password), temporaryPasswordExpires: new Date(0),
+  });
+  await call("admin/login", 401, admin);
+  await User.updateOne({ email: admin.email }, { temporaryPasswordExpires: new Date(Date.now() + 60000) });
+  await call("login", 401, admin);
+  const challenge = await call("admin/login", 403, admin);
+  assert.equal(challenge.code, "CHANGE_REQUIRED");
+  assert.equal(challenge.cookie, null);
+  await call("admin/activate", 400, { ...admin, newPassword: "short" });
+  const activated = await call("admin/activate", 200, credentials);
+  const adminSession = activated.cookie.split(";")[0];
+  assert.match(adminSession, /^airtel_session_admin=/);
+  await call("admin/activate", 401, credentials);
+  await call("admin/login", 401, admin);
+  await call("admin/me", 403, undefined, cookie);
+  await call("me", 401, undefined, adminSession);
+  await call("workspace/reviews", 200, undefined, adminSession);
+  const renewed = await call("admin/login", 200, { email: admin.email, password: credentials.newPassword });
+  await call("admin/me", 401, undefined, adminSession);
+  const renewedCookie = renewed.cookie.split(";")[0];
+  await call("admin/logout", 200, {}, renewedCookie);
+  await call("workspace/reviews", 401, undefined, renewedCookie);
+  await call("me", 200, undefined, cookie);
   await call("logout", 200, {}, cookie);
   await call("me", 401, undefined, cookie);
 });

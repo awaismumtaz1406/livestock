@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomBytes, createHash } from "node:crypto";
+import { hashPassword } from "../../backend/src/services/passwords.js";
 import User from "../../backend/src/models/User.js";
 import AxeBuilder from "@axe-core/playwright";
 test.beforeEach(async ({ page }) => {
@@ -54,13 +55,19 @@ test("post and reserve a listing", async ({ page }, info) => {
   const db = User.db;
   await db.openUri("mongodb://127.0.0.1:27017/" + database);
   const roles = {};
+  const temporary = randomBytes(16).toString("hex");
   try {
     for (const role of ["seller", "admin", "buyer"]) {
       const value = randomBytes(32).toString("hex");
       await User.create({
         email: name + role + "@example.org", role, name: name + role, emailVerifiedAt: new Date(),
-        sessionHash: createHash("sha256").update(value).digest("hex"),
-        sessionExpires: new Date(Date.now() + 600000),
+        ...(role === "admin" ? {
+          passwordHash: await hashPassword(temporary),
+          temporaryPasswordExpires: new Date(Date.now() + 600000),
+        } : {
+          sessionHash: createHash("sha256").update(value).digest("hex"),
+          sessionExpires: new Date(Date.now() + 600000),
+        }),
       });
       roles[role] = { name: "airtel_session", value, url: "http://127.0.0.1:4173", httpOnly: true };
     }
@@ -74,15 +81,21 @@ test("post and reserve a listing", async ({ page }, info) => {
   await page.getByLabel("City", { exact: true }).fill("Lahore");
   await page.getByText("Submit for review").click();
   await expect(page.locator(".state")).toHaveText("pending");
-  await page.context().addCookies([roles.admin]);
   await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Admin login" })).toBeVisible();
+  await page.getByLabel("Email address").fill(name + "admin@example.org");
+  await page.locator("#password").fill(temporary);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await page.getByLabel("New password", { exact: true }).fill(randomBytes(24).toString("hex"));
+  await page.getByText("Set password and log in").click();
   const farm = page.locator(".panel").filter({ hasText: "Sample farm " + name });
   await expect(farm).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await farm.getByLabel("Decision").selectOption("verified");
   await farm.getByText("Save decision").click();
   await expect(farm).toHaveCount(0);
-  await page.context().addCookies([roles.seller]);
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByRole("heading", { name: "Admin login" })).toBeVisible();
   await page.goto("/seller");
   await page.getByText("New listing").click();
   const title = "Sample " + info.project.name;

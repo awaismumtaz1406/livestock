@@ -5,6 +5,7 @@ const userSchema = new Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   phone: String,
   passwordHash: { type: String, select: false },
+  temporaryPasswordExpires: { type: Date, select: false },
   emailVerifiedAt: Date,
   verificationHash: { type: String, select: false },
   verificationExpires: { type: Date, select: false },
