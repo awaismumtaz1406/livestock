@@ -1,11 +1,11 @@
 import { Router, json } from "express";
 import cookieParser from "cookie-parser";
 import { guard, fields, reject, limit, authError } from "../middleware/authGuard.js";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { validPassword, hashPassword, matchesPassword } from "../services/passwords.js";
 import { env } from "../config/env.js";
 import User from "../models/User.js";
-import { delivery, sendVerification } from "../services/mail.js";
+import { delivery, sendVerification, verificationMinutes, mailError } from "../services/mail.js";
 
 import { adminCookie, cookie, digest, requireAdmin, requireUser, sessionToken } from "../middleware/session.js";
 import workspace from "./workspace.js";
@@ -29,11 +29,18 @@ function profile(user) {
 
 router.use(guard, json({ limit: "4kb", inflate: false }), cookieParser());
 
+const clearVerification = {
+  verificationHash: 1, verificationExpires: 1, verificationSentAt: 1,
+  verificationCodeHash: 1, verificationAttempts: 1,
+};
+
 router.post(["/signup", "/resend"], limit(10), fields("email"), async (req, res) => {
   const email = emailOf(req.body.email);
   if (!email) return reject(res, "INVALID_EMAIL");
   const token = randomToken();
   const verificationHash = digest(token);
+  const code = String(randomInt(1000000)).padStart(6, "0");
+  const verificationCodeHash = await hashPassword(code);
   const accepted = () => res.status(202).json({ delivery });
   try {
     // The unique email index also handles concurrent signups and cooldown conflicts.
@@ -43,8 +50,8 @@ router.post(["/signup", "/resend"], limit(10), fields("email"), async (req, res)
     }, {
       $setOnInsert: { name: "Pending account" },
       $set: {
-        verificationHash, verificationSentAt: new Date(),
-        verificationExpires: new Date(Date.now() + 30 * minute),
+        verificationHash, verificationCodeHash, verificationAttempts: 0, verificationSentAt: new Date(),
+        verificationExpires: new Date(Date.now() + verificationMinutes * minute),
       },
     }, { upsert: true });
   } catch (error) {
@@ -52,18 +59,18 @@ router.post(["/signup", "/resend"], limit(10), fields("email"), async (req, res)
     throw error;
   }
   try {
-    await sendVerification(email, token);
+    await sendVerification(email, token, code);
   } catch (error) {
-    console.error("Verification delivery failed", error.code || error.name);
+    console.error("Verification delivery failed", mailError(error));
     await User.updateOne({ email, verificationHash }, {
-      $unset: { verificationHash: 1, verificationExpires: 1, verificationSentAt: 1 },
+      $unset: clearVerification,
     });
     return reject(res, "DELIVERY_UNAVAILABLE");
   }
   return accepted();
 });
 
-router.post("/verify-email", limit(15), fields("token", "name", "password", "role"), async (req, res) => {
+async function finishSignup(req, res) {
   const { token, name, password, role } = req.body;
   if (!name.trim() || /\p{Cc}/u.test(name) || name.length > 80 || !["buyer", "seller"].includes(role)) {
     return reject(res, "INVALID_PROFILE");
@@ -71,21 +78,36 @@ router.post("/verify-email", limit(15), fields("token", "name", "password", "rol
   if (!validPassword(password)) {
     return reject(res, "INVALID_PASSWORD");
   }
-  const invalid = () => reject(res, "INVALID_LINK");
-  if (!/^[a-f0-9]{64}$/.test(token)) return invalid();
-  const pending = () => ({
-    verificationHash: digest(token), emailVerifiedAt: null,
-    verificationExpires: { $gt: new Date() },
-  });
-  if (!(await User.exists(pending()))) return invalid();
+  const byCode = Object.hasOwn(req.body, "code");
+  const invalid = () => reject(res, byCode ? "INVALID_CODE" : "INVALID_LINK");
+  const active = () => ({ emailVerifiedAt: null, verificationExpires: { $gt: new Date() } });
+  let verificationHash;
+  if (byCode) {
+    const email = emailOf(req.body.email);
+    if (!email || !/^\d{6}$/.test(req.body.code)) return invalid();
+    // Reserve a guess atomically across clients. The link still works after five failures.
+    const pending = await User.findOneAndUpdate({
+      ...active(), email, verificationAttempts: { $lt: 5 },
+    }, { $inc: { verificationAttempts: 1 } }).select("+verificationCodeHash +verificationHash");
+    if (!pending?.verificationHash || !await matchesPassword(req.body.code, pending.verificationCodeHash)) return invalid();
+    verificationHash = pending.verificationHash;
+  } else {
+    if (!/^[a-f0-9]{64}$/.test(token)) return invalid();
+    verificationHash = digest(token);
+    if (!await User.exists({ ...active(), verificationHash })) return invalid();
+  }
   const passwordHash = await hashPassword(password);
-  const user = await User.findOneAndUpdate(pending(), {
+  const user = await User.findOneAndUpdate({ ...active(), verificationHash }, {
     $set: { name: name.trim(), role, emailVerifiedAt: new Date(), passwordHash },
-    $unset: { verificationHash: 1, verificationExpires: 1, verificationSentAt: 1 },
+    $unset: clearVerification,
   }, { returnDocument: "after" });
   if (!user) return invalid();
   res.json({ email: user.email });
-});
+}
+
+const verifyLimit = limit(15);
+router.post("/verify-email", verifyLimit, fields("token", "name", "password", "role"), finishSignup);
+router.post("/verify-code", verifyLimit, fields("email", "code", "name", "password", "role"), finishSignup);
 
 const byAccount = limit(10, {
   keyGenerator: req => digest(req.body.email.trim().toLowerCase()),

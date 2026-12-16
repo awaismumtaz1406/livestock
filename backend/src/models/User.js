@@ -8,6 +8,8 @@ const userSchema = new Schema({
   temporaryPasswordExpires: { type: Date, select: false },
   emailVerifiedAt: Date,
   verificationHash: { type: String, select: false },
+  verificationCodeHash: { type: String, select: false },
+  verificationAttempts: { type: Number, select: false },
   verificationExpires: { type: Date, select: false },
   verificationSentAt: { type: Date, select: false },
   sessionHash: { type: String, select: false },

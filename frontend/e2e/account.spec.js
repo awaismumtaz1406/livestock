@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
-async function verificationLink(email) {
+async function verificationMail(email) {
   const dir = path.resolve("../backend/.mail");
   for (const file of await readdir(dir)) {
     const message = await readFile(path.join(dir, file), "utf8").catch(() => "");
     if (!message.startsWith("To: " + email + "\n")) continue;
     await unlink(path.join(dir, file));
-    return message.match(/http:\/\/127\.0\.0\.1:4173\/verify-email#token=[a-f0-9]+/)[0];
+    return { code: message.match(/Verification code: ([0-9]{6})/)[1], link: message.match(/http:\/\/127\.0\.0\.1:4173\/verify-email#token=[a-f0-9]+/)[0] };
   }
   throw new Error("Missing local verification email");
 }
@@ -37,7 +37,7 @@ test("signup, verify, log in, reload private profile and log out", async ({ page
   await expect(heading("Check your email")).toBeVisible();
   await expect(button("Resend verification link")).toBeDisabled();
   await expect(page.getByRole("timer")).toBeVisible();
-  await page.goto(await verificationLink(email));
+  await page.goto((await verificationMail(email)).link);
   await expect(page).toHaveURL(/\/verify-email$/);
   await page.getByLabel("Full name").fill("Test Farmer");
   await page.getByLabel("Account type").selectOption("seller");
@@ -66,4 +66,25 @@ test("signup, verify, log in, reload private profile and log out", async ({ page
   await expect(heading("Log in")).toBeVisible();
   await page.goto("/account");
   await expect(heading("Log in")).toBeVisible();
+});
+
+test("signup with a code while resend is cooling down", async ({ page }) => {
+  const email = randomUUID() + "@example.com";
+  await page.goto("/signup");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send verification link" }).click();
+  await page.getByText("Enter verification code").click();
+  const { code, link } = await verificationMail(email);
+  await page.getByLabel("6-digit verification code").fill(code);
+  await page.getByLabel("Full name").fill("Test buyer");
+  await page.locator("#password").fill(randomUUID());
+  await page.getByText("Verify and create account").click();
+  await expect(page.getByText(/Email verified/)).toBeVisible();
+  await expect(page.getByLabel("Email address")).toHaveValue(email);
+  const profile = { name: "Test buyer", password: randomUUID(), role: "buyer" };
+  const token = new URLSearchParams(new URL(link).hash.slice(1)).get("token");
+  for (const [route, data] of [["verify-code", { email, code }], ["verify-email", { token }]]) {
+    const result = await page.request.post("/api/v1/auth/" + route, { data: { ...profile, ...data } });
+    expect(result.status()).toBe(400);
+  }
 });

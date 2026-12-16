@@ -87,3 +87,11 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - Admin authentication uses POST /api/v1/auth/admin/login, POST /api/v1/auth/admin/activate for initial rotation, GET /api/v1/auth/admin/me and POST /api/v1/auth/admin/logout. The admin cookie lasts one hour. Marketplace sessions last seven days. The two roles can sign in independently in one browser.
 - Each login checks the current MongoDB credential and role. Protected requests check a hashed session token, role, verification and expiration in MongoDB. Guests receive summary cards only. Listing details require a marketplace account.
 - Both linters, the frontend build, seven backend tests and ten desktop/mobile browser tests passed locally. Live guest requests to listing details and the review queue returned 401. Admin MFA, real email delivery and account recovery remain deployment work.
+
+## Phase 11 — Brevo verification · 2026-12-16
+
+- Configure the ignored backend/.env using backend/.env.example. Set MAIL_MODE=smtp, SMTP_USER to the Brevo SMTP login, SMTP_PASS to a private SMTP key and SMTP_FROM to a verified sender address. Port 587 requires STARTTLS with SMTP_SECURE=false. Restart the backend after changes.
+- From backend, run npm run mail:test to send one non-activating test message to SMTP_FROM, even when local delivery is selected. Check the Brevo transactional logs for delivery. No account or database change is required.
+- Sign up with a new email to receive both a one-time link and six-digit code. On localhost open the link on the app computer or enter the code there. Set WEB_ORIGIN to the public HTTPS origin before deployment.
+- Both methods expire after 30 minutes. Five code attempts are allowed per message. The link remains usable after that limit. Verification consumes both methods. Resending after 60 seconds replaces the previous code and link.
+- Automated tests use local files or a mock transport. SMTP authentication was checked separately.

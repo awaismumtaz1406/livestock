@@ -43,11 +43,12 @@ test("verified accounts, isolation, expiry and revocation", async t => {
   const signup = await call("signup", 202, { email: email.toUpperCase() });
   assert.equal(signup.delivery, "local");
   const folder = new URL("../.mail/", import.meta.url);
-  let token;
+  let token, code;
   for (const file of await readdir(folder)) {
     const url = new URL(file, folder);
     const mail = await readFile(url, "utf8");
     if (!mail.startsWith("To: " + email)) continue;
+    code = mail.match(/Verification code: ([0-9]{6})/)[1];
     token = mail.match(/#token=([a-f0-9]+)/)[1];
     await unlink(url);
   }
@@ -66,7 +67,12 @@ test("verified accounts, isolation, expiry and revocation", async t => {
   await User.updateOne({ email }, { verificationExpires: new Date(0) });
   await call("verify-email", 400, data);
   await User.updateOne({ email }, { verificationExpires: new Date(Date.now() + 60000) });
+  const codeData = { email, code, password, name: data.name, role: data.role };
+  const wrong = code === "000000" ? "111111" : "000000";
+  for (let n = 0; n < 5; n++) await call("verify-code", 400, { ...codeData, code: wrong });
+  await call("verify-code", 400, codeData);
   await call("verify-email", 200, data);
+  assert.equal((await User.findOne({ email }).select("+verificationCodeHash")).verificationCodeHash, undefined);
   await call("verify-email", 400, data);
   await call("signup", 202, { email });
   assert.equal(await User.countDocuments({ email }), 1);
