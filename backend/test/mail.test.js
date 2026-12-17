@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import nodemailer from "nodemailer";
+import dns from "node:dns/promises";
 import { randomUUID } from "node:crypto";
 
 process.env.MAIL_MODE = "smtp";
@@ -41,4 +42,30 @@ test("verification goes to the applicant and the smoke test only to the sender",
   assert.ok(sent[0].text.includes("/verify-email#token=" + "a".repeat(64)));
   assert.equal(sent[1].to, settings.SMTP_FROM);
   assert.ok(!sent[1].text.includes("#token="));
+});
+
+test("DNS fallback preserves STARTTLS and checks the relay certificate by hostname", async t => {
+  const lookup = t.mock.method(dns, "lookup", async () => ({ address: "192.0.2.1" }));
+  const configs = [];
+  t.mock.method(nodemailer, "createTransport", config => {
+    configs.push(config);
+    return { async sendMail(mail) {
+      if (configs.length === 1) throw Object.assign(new Error(), { code: "EDNS", command: "CONN" });
+      return { accepted: [mail.to] };
+    } };
+  });
+  await sendTestEmail();
+  assert.equal(lookup.mock.calls[0].arguments[0], settings.SMTP_HOST);
+  assert.equal(configs.length, 2);
+  assert.equal(configs[1].host, "192.0.2.1");
+  assert.equal(configs[1].tls.servername, settings.SMTP_HOST);
+  assert.equal(configs[1].requireTLS, true);
+});
+
+test("never repeat a send after an uncertain SMTP response", async t => {
+  const create = t.mock.method(nodemailer, "createTransport", () => ({
+    async sendMail() { throw Object.assign(new Error(), { code: "ETIMEDOUT", command: "DATA" }); },
+  }));
+  await assert.rejects(sendTestEmail(), { code: "ETIMEDOUT" });
+  assert.equal(create.mock.callCount(), 1);
 });

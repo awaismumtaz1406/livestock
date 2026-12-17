@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import dns from "node:dns/promises";
 import nodemailer from "nodemailer";
 import { env } from "../config/env.js";
 
@@ -23,7 +24,7 @@ export function smtpSettings(config = process.env) {
     from,
     options: {
       host, port, secure, requireTLS: !secure, auth,
-      connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
+      dnsTimeout: 3000, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
     },
   };
 }
@@ -51,11 +52,25 @@ export function mailError(error) {
 
 async function sendSmtp(email, subject, text) {
   const { from, options } = smtpSettings();
-  const result = await nodemailer.createTransport(options).sendMail({
+  const message = {
     from: { name: "Online Airtel", address: from }, to: email, subject, text,
-  });
+  };
+  let result;
+  try {
+    result = await nodemailer.createTransport(options).sendMail(message);
+  } catch (error) {
+    // Only retry before connecting. A later failure could duplicate a delivered message.
+    if (error.code !== "EDNS" || error.command !== "CONN") throw error;
+    console.warn("SMTP DNS failed, retrying with the system resolver");
+    const { address } = await dns.lookup(options.host, { family: 4 }).catch(() => { throw error; });
+    result = await nodemailer.createTransport({
+      ...options, host: address, tls: { servername: options.host },
+    }).sendMail(message);
+  }
   if (!result.accepted?.length) throw new Error("No accepted recipient");
-  console.info("Verification email accepted by SMTP");
+  console.info("Verification email accepted by SMTP", {
+    messageId: result.messageId, time: new Date().toISOString(),
+  });
 }
 
 export async function sendVerification(email, token, code) {
