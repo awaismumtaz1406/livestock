@@ -15,6 +15,14 @@ const empty = { items: [], categories: ["Cattle", "Goat", "Sheep", "Buffalo", "C
 const validId = id => typeof id === "string" && /^[a-f0-9]{24}$/.test(id);
 document.title = (home ? "Livestock marketplace" : pages[path] || accountPages[path] || "Page not found") + " | Online Airtel";
 
+const descriptions = {
+  "/": "Browse livestock across Pakistan and compare prices in PKR by city and breed.",
+  "/breeds": "Explore Pakistani livestock breeds and find matching animals for sale.",
+  "/how-it-works": "Learn how to reserve livestock, verify your farm and list animals on Online Airtel.",
+  "/help": "Find answers about listings, farm verification, reservations and saved animals.",
+};
+document.querySelector('meta[name="description"]').content = descriptions[path] || document.title;
+
 function readFilters() {
   const q = new URLSearchParams(location.search);
   const text = key => (q.get(key) || "").slice(0, 120);
@@ -61,7 +69,15 @@ export default function App() {
     } catch { return []; }
   });
   const identity = user?.id;
-  const ready = user !== undefined;
+  const canBrowse = user !== undefined || Boolean(sessionError);
+  const publicPage = Boolean(pages[path]);
+  const filtered = Object.keys(defaults).some(key => key !== "page" && filters[key] !== defaults[key]);
+  const indexable = publicPage && !(home && (filtered || modal));
+  const canonical = new URL(publicPage ? path : "/", location.origin);
+  const params = new URLSearchParams(location.search);
+  const page = home ? filters.page : pageNumber(params.get("page"));
+  if (page > 1) canonical.searchParams.set("page", page);
+  if (path === "/how-it-works" && params.get("for") === "sellers") canonical.searchParams.set("for", "sellers");
   const favorites = filters.saved ? saved.join(",") : undefined;
 
   useEffect(() => {
@@ -77,6 +93,7 @@ export default function App() {
       } catch (error) {
         if (current !== revision) return;
         if (![401, 403].includes(error.status)) {
+          setUser(undefined);
           sessionFailed(error.message);
           return;
         }
@@ -132,12 +149,16 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!home || !ready || offline) return;
+    if (!home || !canBrowse || offline) return;
     const controller = new AbortController();
     const { saved: onlySaved, ...params } = filters;
     if (onlySaved) params.ids = favorites;
     if (params.minPrice && params.maxPrice && Number(params.minPrice) > Number(params.maxPrice)) {
       report("Minimum price must be less than or equal to maximum price.");
+      return;
+    }
+    if ([params.minPrice, params.maxPrice].some(value => value && !/^\d{1,15}$/.test(value))) {
+      report("Use whole PKR prices from 0 to 999,999,999,999,999.");
       return;
     }
     const timer = setTimeout(async () => {
@@ -163,7 +184,7 @@ export default function App() {
       }
     }, 150);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [filters, favorites, identity, ready, offline]);
+  }, [filters, favorites, identity, canBrowse, offline]);
 
   const reset = () => change(defaults);
   const refresh = () => set(prev => ({ ...prev }));
@@ -176,6 +197,7 @@ export default function App() {
     open(null);
   }
   return <>
+    {indexable ? <link rel="canonical" href={canonical.href} /> : <meta name="robots" content="noindex,follow" />}
     {admin ? <header><div className="wrap row"><a className="brand" href="/admin">Online Airtel</a><a href="/">Marketplace</a></div></header> : <Header
       user={user} reset={reset} count={saved.length} saved={filters.saved}
       showSaved={() => {
@@ -190,7 +212,7 @@ export default function App() {
         <button onClick={() => location.reload()}>Reload page</button>
       </div>}
       {warning && <p className="wrap notice" role="status">{warning}</p>}
-      {sessionError && !ready ? null : home ? <>
+      {sessionError && !publicPage && !["/signup", "/verify-email"].includes(path) ? null : home ? <>
         <Hero {...{ filters, change, data, reset }} />
         {modal && user === null && <p className="wrap notice">Please <a href={"/login?listing=" + modal}>log in</a> to view this listing.</p>}
         <Marketplace signedIn={!!user} pagination={data.pagination}

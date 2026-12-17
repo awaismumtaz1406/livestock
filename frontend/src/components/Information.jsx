@@ -109,7 +109,7 @@ const questions = [
   ["How can I find livestock near me?", "Choose a city in Explore, then narrow the results by category or price. Search also matches breeds and farm names."],
   ["Where are my favorites saved?", "Favorites are saved in this browser on this device. Clearing site data removes them."],
   ["What happens when I reserve an animal?", "The listing becomes reserved and a pending order is saved. Another buyer cannot reserve it again. Reservations persist after refresh. The seller can see your reservation and contact details. No payment is collected."],
-  ["Can I ask about an animal without reserving it?", "Yes. Open the listing, choose Inquire and submit a sample mobile number. The demo records the inquiry and leaves availability unchanged."],
+  ["Can I ask about an animal without reserving it?", "Yes. Open the listing, choose Inquire and submit a sample mobile number. The seller can see the number under Buyer inquiries in the seller center. Availability stays unchanged."],
   ["What does Verified Seller mean?", "The badge marks an approved farm or a seeded demo farm. It does not guarantee animal health, vaccination records or seller identity."],
   ["How do I post a listing?", "Register your farm in the seller center. Once approved, select New listing, include an HTTPS photo link and choose Post listing. The listing is public immediately."],
   ["What information should I enter?", "Use fictional details only. Listings, inquiries and reservations are saved in the database. Avoid personal phone numbers, addresses or identity documents."],

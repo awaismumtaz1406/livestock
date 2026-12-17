@@ -140,11 +140,16 @@ test("post and reserve a listing", async ({ page }, info) => {
   await expect(page.getByText(/Request recorded/)).toBeVisible();
   await button("Close").click();
   await expect(page.locator("article")).toContainText(["Reserved"]);
+  await button("View details").click();
+  await page.getByLabel("Mobile number").fill("03007654321");
+  await button("Submit request").click();
+  await expect(page.getByText(/Request recorded/)).toBeVisible();
   await page.goto("/account");
   await expect(page.locator(".record")).toContainText(title);
   await page.context().addCookies([roles.seller]);
   await page.goto("/seller");
   await expect(page.getByText(/03001234567/)).toBeVisible();
+  await expect(page.locator(".record").filter({ hasText: "03007654321" })).toContainText(title);
 });
 
 test("directory, guides, help and footer navigation", async ({ page }) => {
@@ -234,5 +239,45 @@ test("session outage offers recovery without claiming invalid credentials", asyn
   await expect(page.getByRole("alert")).toContainText("Service unavailable");
   await page.unroute("**/auth/me");
   await page.getByText("Reload page").click();
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+});
+
+test("public navigation, private indexing and narrow screen layout", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 320, height: 720 });
+  for (const path of ["/", "/breeds", "/help", "/how-it-works", "/login", "/signup", "/verify-email", "/account", "/seller", "/admin", "/missing"]) {
+    const response = await page.goto(path);
+    expect(response.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+    await expect(page.locator("main h1")).toBeVisible();
+    const indexable = ["/", "/breeds", "/help", "/how-it-works"].includes(path);
+    if (indexable) await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", page.url());
+    else await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("public browsing survives a session outage and invalid prices", async ({ page }) => {
+  await page.route("**/auth/me", route => route.fulfill({ status: 503, body: "Unavailable" }));
+  await page.goto("/?minPrice=90000&maxPrice=80000");
+  await expect(page.getByRole("alert")).toContainText("Service unavailable");
+  await page.getByRole("button", { name: "Clear prices" }).click();
+  await expect(page.locator("article")).toHaveCount(6);
+  await page.getByLabel("Minimum PKR price").fill("0.5");
+  await expect(page.getByText(/Use whole PKR/)).toBeVisible();
+  await page.goto("/help");
+  await expect(page.locator("main h1")).toBeVisible();
+});
+
+test("empty staging marketplace links to farm registration", async ({ page }) => {
+  await page.route("**/api/v1/listings?*", route => route.fulfill({ json: {
+    items: [], categories: ["Goat"], cities: ["Lahore"],
+    pagination: { page: 1, pages: 0, total: 0, limit: 6 },
+  } }));
+  await page.reload();
+  await expect(page.getByText("No livestock listed yet")).toBeVisible();
+  await page.getByRole("link", { name: "Register your farm", exact: true }).click();
+  await expect(page).toHaveURL(/\/seller$/);
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
 });

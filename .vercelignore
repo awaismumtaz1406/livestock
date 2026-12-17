@@ -1,4 +1,13 @@
 **/.env*
+**/.secrets/**
+**/secrets/**
+**/*.secret
+**/*.secrets
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.local.json
 **/.mail/**
 **/node_modules/**
 frontend/dist/**

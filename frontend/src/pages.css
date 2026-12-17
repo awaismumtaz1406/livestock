@@ -32,7 +32,7 @@ header nav a[aria-current]::after {
   isolation: isolate;
   background: #143d2d;
 }
-.breed div, .portrait::before { background: url(/livestock.png) no-repeat; background-size: 202% 304%; }
+.breed div, .portrait::before { background: url(/livestock.webp) no-repeat; background-size: 202% 304%; }
 .breed div, .breed::before { position: absolute; inset: 0; z-index: -2; }
 /* Each portrait in the bundled sheet is 2.25:1. Crop its sides to fit the card. */
 .breed div, .portrait::before { inset: 0 -22.58%; }

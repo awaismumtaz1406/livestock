@@ -17,7 +17,7 @@ app.use(helmet());
 app.use("/api/v1/auth", auth);
 
 app.use(morgan(":method :status :response-time ms"));
-app.use(express.json({ limit: "100kb" }));
+app.use(express.json({ limit: "100kb", inflate: false }));
 app.use("/api/v1", routes);
 app.use(notFoundHandler);
 app.use(errorHandler);

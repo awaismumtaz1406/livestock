@@ -40,8 +40,11 @@ async function request(path, body, signal, key) {
         body: JSON.stringify(body),
       }),
     });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data) {
+    const data = await res.json().catch(error => {
+      if (controller.signal.aborted || res.ok) throw error;
+      return null;
+    });
+    if (!res.ok || !data || typeof data !== "object" || Array.isArray(data)) {
       const retryAfter = Number(res.headers.get("Retry-After"));
       const message = res.status === 429 && retryAfter
         ? "Too many requests. Try again in " + retryAfter + " seconds."

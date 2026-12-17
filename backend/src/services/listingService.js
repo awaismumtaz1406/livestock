@@ -184,7 +184,8 @@ export async function inquire(data = {}, buyer, metadata = {}) {
   check(data.type === "Inquire", "Choose a request type");
   const contact = phone(data);
   const { listingId } = data;
-  check(await AnimalListing.exists({ _id: listingId }), "Listing not found", 404);
-  const request = await Inquiry.create({ ...metadata, listingId, contact });
+  const listing = await AnimalListing.findById(listingId).select("sellerId");
+  check(listing, "Listing not found", 404);
+  const request = await Inquiry.create({ ...metadata, listingId, contact, sellerId: listing.sellerId });
   return { id: request.id, listingId, status: "pending" };
 }

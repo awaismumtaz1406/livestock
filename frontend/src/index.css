@@ -109,7 +109,7 @@ nav a:hover {
 .hero {
   background:
     linear-gradient(90deg, #0f2e22 0%, #0f2e22cf 29%, transparent 68%),
-    url(/hero.png) center 27% / cover;
+    url(/hero.webp) center 27% / cover;
   color: white;
   padding: clamp(42px, 4vw, 80px) 0 96px;
 }
@@ -268,7 +268,7 @@ article:hover {
   background-color: #eef2e8;
 }
 div.photo[role="img"] {
-  background-image: url("/livestock.png");
+  background-image: url("/livestock.webp");
   background-size: 202% 304%;
 }
 .heart {
@@ -418,7 +418,7 @@ dialog form select {
   .hero {
     background-image:
       linear-gradient(90deg, #0f2e22f5, #0f2e2255 75%),
-      linear-gradient(0deg, #0f2e22 3%, transparent 60%), url(/hero.png);
+      linear-gradient(0deg, #0f2e22 3%, transparent 60%), url(/hero.webp);
     background-position: 50% top;
     background-size: cover, cover, auto 100%;
     padding: 38px 0 78px;
@@ -528,3 +528,14 @@ nav.pager {
   nav.pager { font-size: 12px; }
   .pager a, .pager span { padding: 9px; }
 }
+
+.empty-market {
+  padding: clamp(20px, 5vw, 52px);
+  border: 1px solid #dde5db;
+  border-radius: 20px;
+  background: white;
+  text-align: center;
+}
+.empty-market p { margin: 12px auto 18px; max-width: 48ch; }
+.empty-market a { display: inline-block; margin: 6px; }
+.empty-market a:last-child { text-decoration: underline; }

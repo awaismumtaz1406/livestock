@@ -1,13 +1,13 @@
 # Online Airtel tester deployment
 
-Use a private preview and a separate database for testers. The current app records reservations and inquiries without collecting payment or notifying a seller. Use sample phone numbers and non-sensitive listing photos. Keep the local database and local mail folder off the server.
+Use a private preview and a separate database for testers. The current app records reservations and inquiries without collecting payment or sending outbound seller notifications. Approved sellers can view incoming reservations and new buyer inquiries in the seller center. Use sample phone numbers and non-sensitive listing photos. Keep the local database and local mail folder off the server.
 
 ## Project setup
 
 1. Import the repository root into Vercel as one project with the Other preset. Use Node.js 22. Choose the staging branch `production` for the test project and leave `main` locked. Deploy the tested commit using a preview or staging branch after review. The repository supplies the install, build, output and rewrite settings in `vercel.json`.
 2. Choose a stable HTTPS hostname for testers. Set the same exact origin in the environment for that deployment. A unique per-commit hostname will fail origin checks if it differs from the configured hostname. Share the stable URL and give testers access through the preview protection settings.
 3. Configure a dedicated MongoDB replica set or sharded cluster, for example MongoDB Atlas. Use a limited application account with read, write and index creation access to the tester database. Allow the deployment's database network access. The local laptop database cannot serve a Vercel deployment.
-4. Replace the previously shared SMTP key, verify the sender in Brevo and set the following server environment values in Vercel. Redeploy after changing them.
+4. Rotate the shared Atlas password and SMTP key, verify the sender in Brevo and set the following server environment values in Vercel. Redeploy after changing them.
 
 | Variable | Value |
 | --- | --- |
@@ -22,6 +22,10 @@ Use a private preview and a separate database for testers. The current app recor
 | SMTP_FROM | Verified sender address |
 
 Keep secrets out of Git and client-side variables. The frontend calls relative /api/v1 paths. The API reuses connections, checks the database topology and initializes MongoDB indexes. Startup failures return HTTP 503. Check the deployment environment and function logs if that occurs.
+
+## Staging data
+
+An empty staging database has no administrator or sample listings. Create a dedicated buyer account through signup and complete verification. A database operator can promote that verified account with `npm run grant-admin -- <email>` from the backend directory after confirming the target database. Sign in again at /admin. Review a separate seller application and publish a sample listing. Keep demo data isolated from production.
 
 ## Acceptance checks on the deployed URL
 
@@ -42,4 +46,4 @@ For a production-mode integration check, start an isolated local single-node rep
 
 - Send a distinct Idempotency-Key header for every new listing, inquiry, reservation, seller application or admin decision. Use 8–128 letters, digits, hyphens or underscores. Retry uncertain results with the same key and body. Different payloads for an existing operation return 409. Keys are scoped to the account and action. Older clients without a key retain the original behavior.
 - The browser keeps a pending request key in session storage until a definitive result. It uses memory if storage is unavailable. A new tab, an edited request or a cleared session can start a separate operation. Sign-in creates a fresh session. Signup uses email uniqueness and a resend cooldown. Verification remains single-use.
-- Listings support page and limit. Favorites filter by ids before pagination. Account activity takes orders, listings and incoming as independent one-based page numbers. Reviews use page. Dashboards show 10 records per section and public lists show six. Pages can shift as other people create or update data.
+- Listings support page and limit. Favorites filter by ids before pagination. Account activity takes orders, listings, incoming and inquiries as independent one-based page numbers. Reviews use page. Dashboards show 10 records per section and public lists show six. Pages can shift as other people create or update data.

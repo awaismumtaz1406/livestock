@@ -5,6 +5,7 @@ import { fields, limit } from "../middleware/authGuard.js";
 import { requireAdmin, requireUser } from "../middleware/session.js";
 import User from "../models/User.js";
 import AnimalListing from "../models/AnimalListing.js";
+import Inquiry from "../models/Inquiry.js";
 import Order from "../models/Order.js";
 import { operationFor } from "../services/idempotency.js";
 const router = Router();
@@ -32,15 +33,17 @@ async function repeated(id, metadata) {
 router.get("/activity", requireUser, async (req, res) => {
   const id = req.user._id;
   const recent = { createdAt: -1, _id: -1 };
-  const [listings, orders, incoming] = await Promise.all([
+  const [listings, orders, incoming, inquiries] = await Promise.all([
     pageOf(AnimalListing.find({ sellerId: id }).select("title status price city").sort(recent), req.query.listings),
     pageOf(Order.find({ buyerId: id }).select("listingId status amount").populate("listingId", "title")
       .sort(recent), req.query.orders),
     pageOf(Order.find({ sellerId: id }).select("listingId status amount buyerName buyerPhone")
       .populate("listingId", "title").sort(recent), req.query.incoming),
+    pageOf(Inquiry.find({ sellerId: id }).select("listingId contact createdAt")
+      .populate("listingId", "title").sort(recent), req.query.inquiries),
   ]);
-  res.json({ listings: listings.items, orders: orders.items, incoming: incoming.items,
-    pagination: { listings: listings.pagination, orders: orders.pagination, incoming: incoming.pagination } });
+  res.json({ inquiries: inquiries.items, listings: listings.items, orders: orders.items, incoming: incoming.items,
+    pagination: { inquiries: inquiries.pagination, listings: listings.pagination, orders: orders.pagination, incoming: incoming.pagination } });
 });
 
 router.post("/apply", requireUser, limit(8, {}, "apply"), fields("farmName", "city"), async (req, res) => {

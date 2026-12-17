@@ -16,7 +16,7 @@ footer .footer-links a:not(.brand) { line-height: 1.9; }
 footer .copyright { color: #cad9d0; }
 .account .account-photo {
   display: flex; align-items: end; color: white; padding: 48px;
-  background-image: linear-gradient(0deg, #082418ed, transparent 67%), url(/hero.png);
+  background-image: linear-gradient(0deg, #082418ed, transparent 67%), url(/hero.webp);
 }
 .account-photo strong { display: block; font: normal 52px/1.05 Georgia, serif; margin-top: 12px; letter-spacing: -2px; }
 .account-photo span { font-size: 12px; color: #ffe2a3; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }

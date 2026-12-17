@@ -48,6 +48,20 @@ test("marketplace lifecycle and validation", async (t) => {
     return res.json();
   }
   assert.equal((await call("health/db")).connected, true);
+  const endpoint = "http://127.0.0.1:" + server.address().port + "/api/v1/listings";
+  for (const [body, headers, status] of [
+    ["{", {}, 400],
+    [JSON.stringify({ value: "a".repeat(102400) }), {}, 413],
+    ["{}", { "content-encoding": "gzip" }, 415],
+    ["{}", { origin: "https://unrelated.example" }, 403],
+  ]) {
+    const response = await fetch(endpoint, {
+      method: "POST", body, headers: { "content-type": "application/json", ...headers },
+    });
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.ok((await response.json()).message);
+  }
   const page = await call("listings?category=Goat&limit=1&page=2&sort=asc");
   await call("listings?page=-1", 400);
   await call("listings?ids=invalid", 400);
@@ -133,6 +147,13 @@ test("marketplace lifecycle and validation", async (t) => {
   assert.equal(inquiry.status, "pending");
   assert.deepEqual(await call("inquiries", 201, request, buyer, inquiryKey), inquiry);
   assert.notEqual((await call("inquiries", 201, request, seller, inquiryKey)).id, inquiry.id);
+  const inbox = await call(ws + "activity?inquiries=99", 200, undefined, seller);
+  assert.equal(inbox.inquiries.length, 2);
+  assert.equal(inbox.inquiries[0].contact, request.contact);
+  assert.equal(inbox.inquiries[0].listingId.title, item.title);
+  assert.equal(inbox.pagination.inquiries.page, 1);
+  assert.deepEqual((await call(ws + "activity?sellerId=" + seller.id)).inquiries, []);
+  await call(ws + "activity?inquiries=0", 400);
   await call("inquiries", 400, { ...request, contact: "" });
 
   const order = { listingId: item.id, contact: request.contact };

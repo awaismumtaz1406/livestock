@@ -10,7 +10,7 @@
   overflow: hidden;
   box-shadow: 0 12px 45px #153c2c10;
 }
-.account-photo { background: url(/hero.png) 79% center / cover; min-height: 540px; }
+.account-photo { background: url(/hero.webp) 79% center / cover; min-height: 540px; }
 .account form {
   width: min(420px, 85%);
   margin: auto;

@@ -102,3 +102,10 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - Added MongoDB-backed idempotency for marketplace writes and review actions. Production uses transactional reservations, shared rate limits and a single Vercel API entry point.
 - Verified both linters, Vite build, 11 backend tests and 20 browser tests. A temporary local replica set passed the production handler check including a forced order failure and concurrent retry.
 - The hosted preview, its environment and deployed email delivery remain unverified. See VERCEL_TESTING.md before inviting testers.
+
+## Phase 13 - Pre-deployment checks (2026-12-17)
+
+- Fixed seller visibility for new inquiries, invalid price recovery, public browsing during session failures and the empty marketplace. Added public metadata, private-page indexing controls, WebP assets and browser security headers.
+- Both linters, production build, 11 backend tests, 26 desktop/mobile Chromium tests and an isolated production replica-set run passed. Both npm audits reported zero known vulnerabilities.
+- Read-only Atlas checks passed. Staging had zero listings, zero legacy inquiries and no verified administrator. The existing local preview showed seven listings. SMTP authentication passed without sending mail.
+- Before onboarding testers, rotate shared credentials, configure staging access, verify a dedicated admin account, add sample data and test email delivery and the complete flow on the hosted preview. No deployment performed.

@@ -43,12 +43,12 @@ function Photo({ item }) {
 function Summary({ item: i, preview = false }) {
   return (
     <>
-      {!preview && i.seller && <div className="badges">
-        {i.seller.verified ? (
+      {((!preview && i.seller) || i.status !== "available") && <div className="badges">
+        {!preview && i.seller && (i.seller.verified ? (
           <span><BadgeCheck /> Verified Seller</span>
         ) : (
           <span className="neutral">New seller</span>
-        )}
+        ))}
         {i.status === "sold" && <span className="neutral">Sold</span>}
         {i.status === "reserved" && <span className="neutral">Reserved</span>}
         {i.vaccinationStatus === "Vaccinated" && (
@@ -83,6 +83,7 @@ export default function Marketplace({
   reset,
   message,
 }) {
+  const filtering = filters.saved || filters.search || filters.category || filters.city || filters.minPrice || filters.maxPrice;
   return (
     <section id="explore" className="wrap">
       <div className="row heading">
@@ -105,14 +106,22 @@ export default function Marketplace({
       </p>
       {message && (
         <p role="status">
-          {message} {message !== "Loading listings…" && <button onClick={refresh}>Retry</button>}
+          {message} {/^(Minimum price|Use whole PKR)/.test(message)
+            ? <button onClick={() => change({ minPrice: "", maxPrice: "" })}>Clear prices</button>
+            : message !== "Loading listings…" && <button onClick={refresh}>Retry</button>}
         </p>
       )}
-      {!message && !items.length && (
+      {!message && !items.length && (filtering ?
         <p>
           No matching animals.{" "}
           <button onClick={reset}>Show all listings</button>
-        </p>
+        </p> :
+        <div className="empty-market">
+          <h3>No livestock listed yet</h3>
+          <p>Check back soon, or register your farm to publish the first listing after approval.</p>
+          <a className="solid" href="/seller">Register your farm</a>
+          <a href="/how-it-works?for=sellers">How selling works</a>
+        </div>
       )}
       <div className="grid">
         {items.map((i) => (
@@ -302,7 +311,7 @@ export function Dialog({ user, modal, data, close, posted, refresh }) {
           )}
           <p className="note">
             {selling ? "Publishing for " + user.sellerProfile.farmName + " in " + user.sellerProfile.city
-              : "Use sample details. Your name and mobile number are shared with the seller when you reserve."}
+              : "Use sample details. The seller receives your mobile number for inquiries and reservations, plus your name for reservations."}
           </p>
           {error && <p role="alert">{error}</p>}
           <button className="solid" disabled={busy}>

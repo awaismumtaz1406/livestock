@@ -13,7 +13,8 @@ function Activity({ title, rows, incoming, pagination, param }) {
       <div><strong>{row.title || row.listingId?.title || "Animal listing"}</strong>
         <p>{incoming ? [row.buyerName, row.buyerPhone].join(" · ") : row.city}</p>
       </div>
-      <div>{money(row.price ?? row.amount)}<small>{row.status.replaceAll("_", " ")}</small></div>
+      {row.contact ? <div>{row.contact}<small>{new Date(row.createdAt).toLocaleDateString()}</small></div>
+        : <div>{money(row.price ?? row.amount)}<small>{row.status.replaceAll("_", " ")}</small></div>}
     </div>)}
     <Pager label={title} pagination={pagination} param={param} />
   </section>;
@@ -40,6 +41,7 @@ function Seller({ farm, data, sell, submit, busy }) {
     {status === "verified" && <>
       <Activity title="My listings" rows={data.listings} pagination={data.pagination.listings} param="listings" />
       <Activity title="Incoming reservations" rows={data.incoming} pagination={data.pagination.incoming} param="incoming" incoming />
+      <Activity title="Buyer inquiries" rows={data.inquiries} pagination={data.pagination.inquiries} param="inquiries" />
     </>}
   </>;
 }
@@ -84,7 +86,7 @@ export default function Workspace({ user, path, sell }) {
     let active = true;
     const params = new URLSearchParams(location.search);
     const query = new URLSearchParams();
-    const keys = reviewing ? ["page"] : selling ? ["listings", "incoming"] : ["orders"];
+    const keys = reviewing ? ["page"] : selling ? ["listings", "incoming", "inquiries"] : ["orders"];
     for (const key of keys) query.set(key, pageNumber(params.get(key)));
     api.workspace(reviewing ? "reviews" : "activity", query)
       .then(result => {
