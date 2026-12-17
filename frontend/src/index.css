@@ -503,3 +503,28 @@ dialog form select {
     padding: 14px;
   }
 }
+
+nav.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2vw, 20px);
+  margin: 24px auto 8px;
+  font-size: 14px;
+}
+.pager a, .pager span {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: white;
+  border: 1px solid #d9dfda;
+}
+.pager a:hover, .pager a:focus-visible { background: #0f2e22; color: white; }
+.pager span { color: #5a695f; background: transparent; }
+.notice { padding: 12px; background: #fff3d8; overflow-wrap: anywhere; }
+.notice button { margin-left: 12px; }
+.notice a { text-decoration: underline; }
+@media (max-width: 420px) {
+  nav.pager { font-size: 12px; }
+  .pager a, .pager span { padding: 9px; }
+}

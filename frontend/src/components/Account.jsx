@@ -40,6 +40,8 @@ function Password({ creating }) {
 
 export default function Account({ path, user }) {
   const admin = path === "/admin";
+  const listing = new URLSearchParams(location.search).get("listing");
+  const backToListing = /^[a-f0-9]{24}$/.test(listing) ? "?listing=" + listing : "";
   const [activate, setActivate] = useState(false);
   const [byCode, setByCode] = useState(false);
   const creating = path === "/verify-email" || byCode;
@@ -88,7 +90,7 @@ export default function Account({ path, user }) {
         setVerified(result.email);
       } else {
         await api.auth(admin ? (activate ? "admin/activate" : "admin/login") : "login", values);
-        location.replace(["/seller", "/admin"].includes(path) ? path : "/account");
+        location.replace(["/seller", "/admin"].includes(path) ? path : backToListing ? "/" + backToListing : "/account");
       }
     } catch (err) {
       if (err.code === "CHANGE_REQUIRED") {
@@ -99,7 +101,7 @@ export default function Account({ path, user }) {
         setRetry(true);
         setCooldown(Math.min(900, Math.max(1, err.retryAfter || 60)));
       }
-      setError(err.status ? err.message : "Could not reach the server. Check your connection and try again.");
+      setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -121,7 +123,7 @@ export default function Account({ path, user }) {
       }}>Enter verification code</button>
       <button disabled={busy || blocked}>Resend verification link</button>
       <a href="/signup">Use another email</a>
-      <a href="/login">Already verified? Log in</a>
+      <a href={"/login" + backToListing}>Already verified? Log in</a>
     </>;
   } else if (signup && !byCode) {
     content = <>
@@ -129,7 +131,7 @@ export default function Account({ path, user }) {
       <p>Verify your email first. Then choose a password and a buyer or seller account.</p>
       <label>Email address<input type="email" name="email" autoComplete="email" required maxLength={254} /></label>
       <button className="solid" disabled={busy || blocked}>{busy ? "Sending…" : "Send verification link"} <ArrowRight /></button>
-      <p>Already have an account? <a href="/login">Log in</a></p>
+      <p>Already have an account? <a href={"/login" + backToListing}>Log in</a></p>
     </>;
   } else if (creating && !verified) {
     content = token || byCode ? <>
@@ -160,7 +162,7 @@ export default function Account({ path, user }) {
       </>}
       <button className="solid" disabled={busy || blocked}>{busy ? "Signing in…" : activate ? "Set password and log in" : "Log in"} <ArrowRight /></button>
       {admin ? <a href="/login">User login</a> : <>
-      <p>New to Online Airtel? <a href="/signup">Sign up</a></p>
+      <p>New to Online Airtel? <a href={"/signup" + backToListing}>Sign up</a></p>
       <a href="/signup">Resend verification email</a>
       <a href="/admin">Admin portal</a></>}
     </>;
@@ -173,7 +175,8 @@ export default function Account({ path, user }) {
     <form key={verified || (byCode ? "code" : recipient) || path} onSubmit={submit}>
       <div className="eyebrow">Online Airtel</div>
       {content}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{error} {creating && !verified &&
+        <a href="/login">If you already finished signup, log in</a>}</p>}
       {blocked && <p className="wait-time" role="timer">
         {recipient && !retry ? "Resend available" : "Try again"} in {Math.floor(cooldown / 60)}:{String(cooldown % 60).padStart(2, "0")}
       </p>}

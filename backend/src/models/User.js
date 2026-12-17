@@ -15,6 +15,7 @@ const userSchema = new Schema({
   sessionHash: { type: String, select: false },
   sessionExpires: { type: Date, select: false },
   role: { type: String, enum: ["buyer", "seller", "admin"], default: "buyer" },
+  actions: { type: [{ _id: false, operation: String, fingerprint: String }], select: false },
   reviews: { type: [{
     applicationId: String, decision: String, note: String, reviewedAt: Date,
     reviewer: { type: Schema.Types.ObjectId, ref: "User" },

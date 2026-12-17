@@ -33,13 +33,13 @@ test("marketplace lifecycle and validation", async (t) => {
   const seller = await identity("seller", "seller");
   const buyer = await identity("buyer", "buyer");
   const admin = await identity("admin", "admin");
-  async function call(path, status = 200, body, actor = buyer) {
+  async function call(path, status = 200, body, actor = buyer, key) {
     const res = await fetch(
       "http://127.0.0.1:" + server.address().port + "/api/v1/" + path,
       body
         ? {
             method: "POST",
-            headers: { "content-type": "application/json", cookie: actor?.cookie || "" },
+            headers: { "content-type": "application/json", cookie: actor?.cookie || "", ...(key && { "Idempotency-Key": key }) },
             body: JSON.stringify(body),
           }
         : { headers: { cookie: actor?.cookie || "" } },
@@ -49,6 +49,13 @@ test("marketplace lifecycle and validation", async (t) => {
   }
   assert.equal((await call("health/db")).connected, true);
   const page = await call("listings?category=Goat&limit=1&page=2&sort=asc");
+  await call("listings?page=-1", 400);
+  await call("listings?ids=invalid", 400);
+  await call("listings?category=unknown", 400);
+  assert.equal((await call("listings?ids=")).items.length, 0);
+  const saved = await call("listings?ids=" + page.items[0].id);
+  assert.equal(saved.pagination.total, 1);
+  assert.equal(saved.items[0].id, page.items[0].id);
   const preview = (await call("listings", 200, undefined, null)).items[0];
   assert.equal(preview.seller, undefined);
   assert.equal(preview.weightKg, undefined);
@@ -75,7 +82,10 @@ test("marketplace lifecycle and validation", async (t) => {
   await call("listings", 403, sample, seller);
   await call(ws + "reviews", 403, undefined, buyer);
   const farm = { farmName: "Demo Ranch", city: "Bahawalpur" };
-  await call(ws + "apply", 201, farm, seller);
+  const applyKey = randomUUID();
+  await call(ws + "apply", 201, farm, seller, applyKey);
+  await call(ws + "apply", 201, farm, seller, applyKey);
+  await call(ws + "apply", 409, { ...farm, city: "Multan" }, seller, applyKey);
   await call(ws + "apply", 409, farm, seller);
   await call("listings", 403, sample, seller);
   const review = async () => {
@@ -88,9 +98,19 @@ test("marketplace lifecycle and validation", async (t) => {
   await call(ws + "apply", 201, farm, seller);
   await call(ws + "reviews", 409, first, admin);
   const second = await review();
-  await call(ws + "reviews", 200, second, admin);
+  const reviewKey = randomUUID();
+  await call(ws + "reviews", 200, second, admin, reviewKey);
+  await call(ws + "reviews", 200, second, admin, reviewKey);
   await call(ws + "reviews", 409, second, admin);
-  const item = await call("listings", 201, { ...sample, sellerId: buyer.id }, seller);
+  const listingKey = randomUUID();
+  const create = () => call("listings", 201, { ...sample, sellerId: buyer.id }, seller, listingKey);
+  const [item, duplicate] = await Promise.all([create(), create()]);
+  assert.deepEqual(duplicate, item);
+  await call("listings", 409, { ...sample, price: 180000 }, seller, listingKey);
+  await call("listings", 400, sample, seller, "bad");
+  await call(ws + "activity?orders=0", 400);
+  const activity = await call(ws + "activity?listings=200", 200, undefined, seller);
+  assert.equal(activity.pagination.listings.page, 1);
   assert.equal(item.seller.verified, true);
   assert.equal(item.seller.name, farm.farmName);
   assert.equal((await call(ws + "activity", 200, undefined, seller)).listings.length, 1);
@@ -108,7 +128,11 @@ test("marketplace lifecycle and validation", async (t) => {
     type: "Inquire",
     contact: "03001234567",
   };
-  assert.equal((await call("inquiries", 201, request)).status, "pending");
+  const inquiryKey = randomUUID();
+  const inquiry = await call("inquiries", 201, request, buyer, inquiryKey);
+  assert.equal(inquiry.status, "pending");
+  assert.deepEqual(await call("inquiries", 201, request, buyer, inquiryKey), inquiry);
+  assert.notEqual((await call("inquiries", 201, request, seller, inquiryKey)).id, inquiry.id);
   await call("inquiries", 400, { ...request, contact: "" });
 
   const order = { listingId: item.id, contact: request.contact };
@@ -146,10 +170,25 @@ test("marketplace lifecycle and validation", async (t) => {
   await call("orders/reserve", 500, seeded);
   save.mock.restore();
   assert.equal((await call("listings/" + seeded.listingId)).status, "available");
-  await call("orders/reserve", 201, seeded);
+  const orderKey = randomUUID();
+  const orderReceipt = await call("orders/reserve", 201, seeded, buyer, orderKey);
+  assert.deepEqual(await call("orders/reserve", 201, seeded, buyer, orderKey), orderReceipt);
+  await call("orders/reserve", 409, order, buyer, orderKey);
+  assert.equal(await Order.countDocuments(), 2);
   await seedMarketplace();
   assert.equal((await call("listings/" + seeded.listingId)).status, "reserved");
   assert.equal(await AnimalListing.countDocuments(), 8);
+  await Order.insertMany(Array.from({ length: 11 }, () => ({
+    buyerId: buyer.id, sellerId: seller.id, listingId: item.id, amount: 1,
+    buyerName: "Fixture", buyerPhone: "03001234567",
+  })));
+  const p1 = await call(ws + "activity?orders=1");
+  const p2 = await call(ws + "activity?orders=2&buyerId=" + seller.id);
+  assert.equal(p1.orders.length, 10);
+  assert.equal(p2.orders.length, 3);
+  assert.equal(p2.pagination.orders.total, 13);
+  assert.equal(new Set([...p1.orders, ...p2.orders].map(row => row._id)).size, 13);
+  assert.equal((await call(ws + "activity?orders=2", 200, undefined, seller)).orders.length, 0);
   await AnimalListing.updateOne({ _id: items[1].id }, { status: "sold" });
   await call("orders/reserve", 409, { ...order, listingId: items[1].id });
 });

@@ -13,7 +13,7 @@ const parsePort = (value) => {
 
 export const env = {
   webOrigin: process.env.WEB_ORIGIN || "http://localhost:5173",
-  production: process.env.NODE_ENV === "production",
+  production: process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
   mongodbUri: process.env.MONGODB_URI,
   port: parsePort(process.env.PORT),
 };

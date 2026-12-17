@@ -1,29 +1,73 @@
-﻿async function request(path, body, signal) {
-  const res = await fetch(
-    "/api/v1" + path,
-    body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : { signal },
-  );
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data) {
-    throw Object.assign(new Error(data?.message || "Service unavailable. Please try again."), {
-      status: res.status, code: data?.code, retryAfter: Number(res.headers.get("Retry-After")),
-    });
+// Keep only an opaque key and a digest in this tab, never form contents.
+const pending = new Map();
+
+async function mutation(path, data, owner) {
+  const bytes = new TextEncoder().encode(JSON.stringify([owner, path, data]));
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  const name = "request:" + Array.from(new Uint8Array(hash)).join("-");
+  let key = pending.get(name);
+  try { key ||= sessionStorage.getItem(name); } catch { /* memory fallback */ }
+  key ||= crypto.randomUUID();
+  pending.set(name, key);
+  try { sessionStorage.setItem(name, key); } catch { /* memory fallback */ }
+
+  function clear() {
+    pending.delete(name);
+    try { sessionStorage.removeItem(name); } catch { /* memory fallback */ }
   }
-  return data;
+  try {
+    const response = await request(path, data, undefined, key);
+    clear();
+    return response;
+  } catch (error) {
+    if (error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) clear();
+    throw error;
+  }
 }
+
+async function request(path, body, signal, key) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timeout = setTimeout(abort, body ? 45000 : 15000);
+  if (signal?.aborted) abort();
+  signal?.addEventListener("abort", abort);
+  try {
+    const res = await fetch("/api/v1" + path, {
+      signal: controller.signal,
+      ...(body && {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(key && { "Idempotency-Key": key }) },
+        body: JSON.stringify(body),
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) {
+      const retryAfter = Number(res.headers.get("Retry-After"));
+      const message = res.status === 429 && retryAfter
+        ? "Too many requests. Try again in " + retryAfter + " seconds."
+        : data?.message || "Service unavailable. Please try again.";
+      throw Object.assign(new Error(message), { status: res.status, code: data?.code, retryAfter });
+    }
+    return data;
+  } catch (error) {
+    if (error.status || signal?.aborted) throw error;
+    const reason = !navigator.onLine ? "You’re offline." :
+      controller.signal.aborted ? "The request timed out." : "Could not reach the server.";
+    throw new Error(reason + (body ? " We couldn't confirm the result. Check your account or retry the same details." :
+      " Check your connection and try again."), { cause: error });
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", abort);
+  }
+}
+
 export const api = {
-  workspace: (action, data) => request("/auth/workspace/" + action, data),
+  workspace: (action, query) => request("/auth/workspace/" + action + "?" + query),
+  updateWorkspace: (action, data, owner) => mutation("/auth/workspace/" + action, data, owner),
   auth: (action, data) => request("/auth/" + action, data),
-  list: (params, signal) =>
-    request("/listings?" + new URLSearchParams(params), null, signal),
-  detail: (id) => request("/listings/" + id),
-  create: (data) => request("/listings", data),
-  reserve: (data) => request("/orders/reserve", data),
-  inquire: (data) => request("/inquiries", data),
+  list: (params, signal) => request("/listings?" + new URLSearchParams(params), null, signal),
+  detail: (id, signal) => request("/listings/" + encodeURIComponent(id), null, signal),
+  create: (data, owner) => mutation("/listings", data, owner),
+  reserve: (data, owner) => mutation("/orders/reserve", data, owner),
+  inquire: (data, owner) => mutation("/inquiries", data, owner),
 };

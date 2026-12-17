@@ -28,7 +28,7 @@ test("signup, verify, log in, reload private profile and log out", async ({ page
   }
   await page.goto("/");
   await page.getByRole("button", { name: "Sign up to see details" }).first().click();
-  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page).toHaveURL(/\/signup\?listing=[a-f0-9]{24}$/);
   await page.goto("/login");
   await page.getByRole("link", { name: "Sign up" }).click();
   await page.getByLabel("Email address").fill(email);

@@ -1,4 +1,5 @@
-﻿import { useState, useEffect, useRef } from "react";
+import Pager from "./Pager";
+import { useState, useEffect, useRef } from "react";
 import {
   BadgeCheck,
   Heart,
@@ -13,7 +14,7 @@ import { api } from "../services/api";
 function Photo({ item }) {
   const [failed, fail] = useState(false);
   const src = item.images[0];
-  if (failed) return <div className="photo">Photo unavailable</div>;
+  if (failed || !src) return <div className="photo">Photo unavailable</div>;
   if (src.startsWith("/livestock.png#")) {
     const n = Number(src.split("#")[1]);
     return (
@@ -31,6 +32,7 @@ function Photo({ item }) {
   return (
     <img
       className="photo"
+      loading="lazy" decoding="async"
       referrerPolicy="no-referrer"
       src={src}
       alt={item.title}
@@ -71,7 +73,7 @@ function Summary({ item: i, preview = false }) {
   );
 }
 export default function Marketplace({
-  signedIn,
+  signedIn, pagination, refresh,
   items,
   filters,
   change,
@@ -86,7 +88,7 @@ export default function Marketplace({
       <div className="row heading">
         <h2>
           {filters.saved ? "Favorites" : "Explore livestock"}{" "}
-          <small>({items.length})</small>
+          <small>({pagination?.total ?? 0})</small>
         </h2>
         <select
           aria-label="Sort listings"
@@ -103,7 +105,7 @@ export default function Marketplace({
       </p>
       {message && (
         <p role="status">
-          {message} <button onClick={reset}>Retry</button>
+          {message} {message !== "Loading listings…" && <button onClick={refresh}>Retry</button>}
         </p>
       )}
       {!message && !items.length && (
@@ -133,6 +135,10 @@ export default function Marketplace({
           </article>
         ))}
       </div>
+      {!message && <Pager label="Livestock" pagination={pagination} navigate={page => {
+        change({ page });
+        document.getElementById("explore").scrollIntoView();
+      }} />}
     </section>
   );
 }
@@ -182,6 +188,7 @@ function ListingForm({ data }) {
 }
 export function Dialog({ user, modal, data, close, posted, refresh }) {
   const ref = useRef(null);
+  const [attempt, retry] = useState(0);
   const selling = modal === "sell";
   const [item, update] = useState(null);
   const [receipt, confirm] = useState("");
@@ -189,20 +196,26 @@ export function Dialog({ user, modal, data, close, posted, refresh }) {
   const [busy, wait] = useState(false);
   useEffect(() => {
     const node = ref.current;
+    const controller = new AbortController();
     node.showModal();
     if (!selling)
       api
-        .detail(modal.id)
+        .detail(modal, controller.signal)
         .then(update)
-        .catch((e) => e.status === 401 ? location.replace("/login") : report(e.message));
-    return () => node.close();
-  }, [selling, modal]);
+        .catch((e) => {
+          if (controller.signal.aborted) return;
+          if (e.status === 401) location.replace("/login?listing=" + modal);
+          else report(e.message);
+        });
+    return () => { controller.abort(); node.close(); };
+  }, [selling, modal, attempt]);
   function markReserved() {
     update((current) => ({ ...current, status: "reserved" }));
     refresh();
   }
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
     const values = Object.fromEntries(new FormData(e.currentTarget));
     wait(true);
     report("");
@@ -213,32 +226,35 @@ export function Dialog({ user, modal, data, close, posted, refresh }) {
           await api.create({
             ...listing,
             images: [photo],
-          }),
+          }, user.id),
         );
       } else {
         const payload = { contact: values.contact, listingId: item.id };
         const reserving = values.type === "Reserve";
         const result = reserving
-          ? await api.reserve(payload)
-          : await api.inquire({ ...payload, type: "Inquire" });
+          ? await api.reserve(payload, user.id)
+          : await api.inquire({ ...payload, type: "Inquire" }, user.id);
         if (reserving) markReserved();
         confirm(result.id);
       }
     } catch (e) {
-      if (e.status === 401) return location.replace("/login");
-      if (e.status === 409) markReserved();
+      if (e.status === 401) return location.replace(selling ? "/seller" : "/login?listing=" + modal);
+      if (e.status === 409 && !selling) {
+        refresh();
+        retry(n => n + 1);
+      }
       report(e.message);
     } finally {
       wait(false);
     }
   }
   return (
-    <dialog ref={ref} aria-labelledby="dialog-title" onCancel={close}>
+    <dialog ref={ref} aria-labelledby="dialog-title" onCancel={e => busy ? e.preventDefault() : close()}>
       <div className="row">
         <h2 id="dialog-title">
           {selling ? "Start selling" : "Animal details"}
         </h2>
-        <button aria-label="Close" onClick={close}>
+        <button aria-label="Close" disabled={busy} onClick={close}>
           <X />
         </button>
       </div>
@@ -257,7 +273,7 @@ export function Dialog({ user, modal, data, close, posted, refresh }) {
           </ul>
         </>
       )}
-      {!selling && !item ? <p role="status">{error || "Loading details…"}</p> : receipt ? (
+      {!selling && !item ? <p role="status">{error || "Loading details…"} {error && <button onClick={() => { report(""); retry(n => n + 1); }}>Retry</button>}</p> : receipt ? (
         <p role="status">
           Request recorded · {receipt.slice(-8)}. Pending farm confirmation.
           No payment was taken.

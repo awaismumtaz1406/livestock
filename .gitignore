@@ -7,3 +7,5 @@ backend/.env
 frontend/test-results/
 frontend/playwright-report/
 backend/.mail/
+.vercel/
+frontend/.vite/

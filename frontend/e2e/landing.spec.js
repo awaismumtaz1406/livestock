@@ -5,14 +5,14 @@ import User from "../../backend/src/models/User.js";
 import AxeBuilder from "@axe-core/playwright";
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Sahiwal Cattle", { exact: true })).toBeVisible();
+  await expect(page.locator("article")).toHaveCount(6);
 });
 test("filters, saved animals and layout", async ({ page }) => {
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page.getByLabel("Maximum PKR price").fill("80000");
   await expect(page.locator("article")).toHaveCount(1);
   await button("Reset").click();
-  await expect(page.getByText("Sahiwal Cattle", { exact: true })).toBeVisible();
+  await expect(page.locator("article")).toHaveCount(6);
   await button("Goat").click();
   await expect(page.locator("article")).toHaveCount(2);
   await button("Favorite Beetal Goat").click();
@@ -109,8 +109,23 @@ test("post and reserve a listing", async ({ page }, info) => {
   })) {
     await page.locator("input[name=" + name + "]").fill(value);
   }
+  const retries = [];
+  await page.route("**/api/v1/listings", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    retries.push(route.request().headers()["idempotency-key"]);
+    if (retries.length === 1) {
+      await route.fetch();
+      return route.abort("failed");
+    }
+    return route.continue();
+  });
+  await page.getByText("Post listing").click();
+  await expect(page.getByRole("alert")).toContainText("confirm");
   await page.getByText("Post listing").click();
   await expect(page.locator(".record").filter({ hasText: title })).toBeVisible();
+  expect(retries[0]).toBeTruthy();
+  expect(retries).toEqual([retries[0], retries[0]]);
+  await expect(page.locator(".record").filter({ hasText: title })).toHaveCount(1);
   await page.context().addCookies([roles.buyer]);
   await page.goto("/");
   await expect(page.getByText(title, { exact: true })).toBeVisible();
@@ -118,6 +133,8 @@ test("post and reserve a listing", async ({ page }, info) => {
   await page.getByRole("searchbox").fill(title);
   await expect(page.locator("article")).toHaveCount(1);
   await button("Details & reservation").click();
+  await expect(page).toHaveURL(/listing=[a-f0-9]{24}/);
+  await page.reload();
   await page.getByLabel("Mobile number").fill("03001234567");
   await button("Submit request").click();
   await expect(page.getByText(/Request recorded/)).toBeVisible();
@@ -159,4 +176,63 @@ test("directory, guides, help and footer navigation", async ({ page }) => {
   await expect(page.getByText(/Clearing site data/)).toBeVisible();
   await page.locator("footer").getByText("Sheep").click();
   await expect(page.locator("article")).toContainText("Kajli Sheep");
+});
+
+
+test("pagination, URL history and invalid pages", async ({ page }) => {
+  await page.getByRole("link", { name: "Next", exact: true }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await page.getByRole("button", { name: "Goat", exact: true }).click();
+  await expect(page).toHaveURL(/category=Goat/);
+  await expect(page.locator("article")).toHaveCount(2);
+  await page.goBack();
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await page.goto("/?page=999&category=Goat&sort=desc&maxPrice=80000");
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page).not.toHaveURL(/page=/);
+  await expect(page.getByLabel("Sort listings")).toHaveValue("desc");
+  await expect(page.getByLabel("Maximum PKR price")).toHaveValue("80000");
+});
+
+test("network errors retain filters on retry", async ({ page }) => {
+  await page.route("**/api/v1/listings?*", route => route.abort("failed"));
+  await page.getByRole("searchbox").fill("Sahiwal");
+  await expect(page.getByText(/Could not reach the server/)).toBeVisible();
+  await page.unroute("**/api/v1/listings?*");
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.getByRole("searchbox")).toHaveValue("Sahiwal");
+});
+
+test("favorite from page two, empty list and direct directory pages", async ({ page }) => {
+  await page.getByRole("link", { name: "Next", exact: true }).click();
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  const title = await page.locator("article h3").first().innerText();
+  await page.locator("article .heart").first().click();
+  await page.getByRole("button", { name: "Favorites 1" }).click();
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator("article")).toContainText(title);
+  await page.reload();
+  await expect(page.locator("article")).toHaveCount(1);
+  await page.locator("article .heart").click();
+  await expect(page.getByText(/No matching animals/)).toBeVisible();
+  await page.goto("/breeds?page=2");
+  await expect(page.getByText("Kamori")).toBeVisible();
+  await page.goto("/help?page=9999");
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await expect(page).toHaveURL(/page=2$/);
+  await page.goto("/unrecognized");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
+
+test("session outage offers recovery without claiming invalid credentials", async ({ page }) => {
+  await page.route("**/auth/me", route => route.fulfill({ status: 503, body: "Unavailable" }));
+  await page.goto("/account");
+  await expect(page.getByRole("alert")).toContainText("Service unavailable");
+  await page.unroute("**/auth/me");
+  await page.getByText("Reload page").click();
+  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
 });

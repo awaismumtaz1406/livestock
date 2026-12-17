@@ -29,7 +29,10 @@ export async function optionalUser(req, res, next) {
 }
 
 export async function requireUser(req, res, next) {
-  await optionalUser(req, res, () => req.user ? next() : reject(res, "SESSION_REQUIRED"));
+  res.set("Cache-Control", "no-store");
+  req.user = await currentUser(req);
+  if (!req.user) return reject(res, "SESSION_REQUIRED");
+  next();
 }
 
 export async function requireAdmin(req, res, next) {

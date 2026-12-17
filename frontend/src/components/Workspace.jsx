@@ -1,10 +1,11 @@
+import Pager, { pageNumber } from "./Pager";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Building2, ClipboardList, LogOut, Plus, ShieldCheck, UserRound } from "lucide-react";
 import { api } from "../services/api";
 import { money } from "./Hero";
 import "./workspace.css";
 
-function Activity({ title, rows, incoming }) {
+function Activity({ title, rows, incoming, pagination, param }) {
   return <section className="panel">
     <h2>{title}</h2>
     {!rows.length && <p>No activity yet.</p>}
@@ -14,7 +15,7 @@ function Activity({ title, rows, incoming }) {
       </div>
       <div>{money(row.price ?? row.amount)}<small>{row.status.replaceAll("_", " ")}</small></div>
     </div>)}
-    {rows.length === 50 && <small>Showing the latest 50 records.</small>}
+    <Pager label={title} pagination={pagination} param={param} />
   </section>;
 }
 
@@ -37,8 +38,8 @@ function Seller({ farm, data, sell, submit, busy }) {
         </form>}
     </section>
     {status === "verified" && <>
-      <Activity title="My listings" rows={data.listings} />
-      <Activity title="Incoming reservations" rows={data.incoming} incoming />
+      <Activity title="My listings" rows={data.listings} pagination={data.pagination.listings} param="listings" />
+      <Activity title="Incoming reservations" rows={data.incoming} pagination={data.pagination.incoming} param="incoming" incoming />
     </>}
   </>;
 }
@@ -48,7 +49,7 @@ function Reviews({ rows, submit, busy }) {
     <section className="panel">
       <h2>Seller applications</h2>
       <p>{rows.length ? "Check the farm details independently before approval. Sellers can read your feedback." : "No applications waiting for review."}</p>
-      {rows.length === 50 && <p>Showing the 50 oldest applications. Review these to see more.</p>}
+
       <button onClick={() => location.reload()}>Refresh queue</button>
     </section>
     {rows.map(({ _id, name, email, sellerProfile: farm }) =>
@@ -81,12 +82,25 @@ export default function Workspace({ user, path, sell }) {
   useEffect(() => {
     if (denied) return;
     let active = true;
-    api.workspace(reviewing ? "reviews" : "activity")
-      .then(result => { if (active) setData(result); })
-      .catch(err => { if (active && err.status === 401) location.reload();
+    const params = new URLSearchParams(location.search);
+    const query = new URLSearchParams();
+    const keys = reviewing ? ["page"] : selling ? ["listings", "incoming"] : ["orders"];
+    for (const key of keys) query.set(key, pageNumber(params.get(key)));
+    api.workspace(reviewing ? "reviews" : "activity", query)
+      .then(result => {
+        if (!active) return;
+        const canonical = new URLSearchParams();
+        for (const key of keys) {
+          const { page } = result.pagination[key];
+          if (page > 1) canonical.set(key, page);
+        }
+        history.replaceState(null, "", path + (canonical.size ? "?" + canonical : ""));
+        setData(result);
+      })
+      .catch(err => { if (active && err.status === 401) location.replace(reviewing ? "/admin" : "/login");
         else if (active) setError(err.message); });
     return () => { active = false; };
-  }, [denied, reviewing, user.id]);
+  }, [denied, reviewing, user.id, selling, path]);
 
   async function submit(event, action) {
     event.preventDefault();
@@ -99,10 +113,11 @@ export default function Workspace({ user, path, sell }) {
         await api.auth(admin ? "admin/logout" : "logout", {});
         location.replace(admin ? "/admin" : "/login");
       } else {
-        await api.workspace(action, values);
+        await api.updateWorkspace(action, values, user.id);
         location.reload();
       }
     } catch (err) {
+      if (err.status === 401) return location.reload();
       setError(err.message);
       setBusy(false);
       window.scrollTo(0, 0);
@@ -123,10 +138,10 @@ export default function Workspace({ user, path, sell }) {
     <div>
       <div className="eyebrow">Online Airtel</div>
       <h1>{denied ? "Access restricted" : reviewing ? "Admin review" : selling ? "Seller center" : "My account"}</h1>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{error} <button onClick={() => location.reload()}>Reload</button></p>}
       {denied ? <p>This section is unavailable for your account type.</p>
         : !data ? !error && <p role="status">Loading…</p>
-        : reviewing ? <Reviews rows={data.pending} submit={submit} busy={busy} />
+        : reviewing ? <><Reviews rows={data.pending} submit={submit} busy={busy} /><Pager label="Seller reviews" pagination={data.pagination.page} /></>
         : selling ? <Seller farm={user.sellerProfile} {...{ data, submit, busy, sell }} />
         : <>
           <section className="panel">
@@ -134,7 +149,7 @@ export default function Workspace({ user, path, sell }) {
             <dl><dt>Full name</dt><dd>{user.name}</dd><dt>Email</dt><dd>{user.email}</dd>
               <dt>Account type</dt><dd>{user.role === "seller" ? "Seller" : admin ? "Admin" : "Buyer"}</dd></dl>
           </section>
-          <Activity title="My reservations" rows={data.orders} />
+          <Activity title="My reservations" rows={data.orders} pagination={data.pagination.orders} param="orders" />
         </>}
     </div>
   </div>;

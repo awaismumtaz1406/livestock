@@ -1,4 +1,5 @@
-import { useState } from "react";
+import Pager, { pageNumber } from "./Pager";
+import { useState, useEffect } from "react";
 import { ArrowUpRight, ArrowRight, Plus, Search, CheckCircle2 } from "lucide-react";
 
 const breeds = [
@@ -15,8 +16,34 @@ function Intro({ label, title, children }) {
   </div>;
 }
 
+function useDirectory(key, fallback, items, matches) {
+  const params = new URLSearchParams(location.search);
+  const [filter, setFilter] = useState((params.get(key) || fallback).slice(0, 120));
+  const [page, setPage] = useState(pageNumber(params.get("page")));
+  function change(value) {
+    setFilter(value);
+    setPage(1);
+  }
+  const results = items.filter(item => matches(item, filter));
+  const pages = Math.max(1, Math.ceil(results.length / 6));
+  const current = Math.min(page, pages);
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (filter === fallback) url.searchParams.delete(key);
+    else url.searchParams.set(key, filter);
+    if (current === 1) url.searchParams.delete("page");
+    else url.searchParams.set("page", current);
+    history.replaceState(null, "", url);
+  }, [filter, fallback, key, current]);
+  return [filter, change, {
+    rows: results.slice((current - 1) * 6, current * 6),
+    pagination: { page: current, pages },
+  }];
+}
+
 export function Breeds() {
-  const [category, choose] = useState("All");
+  const [category, choose, { rows, pagination }] = useDirectory("category", "All", breeds,
+    ([, type], selected) => selected === "All" || selected === type);
   return <section className="wrap inside">
     <Intro label="Breed directory" title="Browse breeds">
       Choose a breed to see matching listings across Pakistan. Photos are illustrative.
@@ -26,12 +53,14 @@ export function Breeds() {
         <button key={type} aria-pressed={category === type} onClick={() => choose(type)}>{type}</button>)}
     </div>
     <div className="grid">
-      {breeds.filter(([, type]) => category === "All" || category === type).map(([name, type, i]) =>
+      {rows.map(([name, type, i]) =>
         <a className="breed" key={name} href={"/?search=" + encodeURIComponent(name) + "&category=" + type + "#explore"}>
           <div style={{backgroundPosition: (i % 2) * 100 + "% " + Math.floor(i / 2) * 50 + "%"}} />
           <small>{type}</small><h2>{name}</h2><ArrowUpRight />
         </a>)}
     </div>
+    {!rows.length && <button onClick={() => choose("All")}>Show all breeds</button>}
+    <Pager label="Breed directory" pagination={pagination} />
   </section>;
 }
 
@@ -87,20 +116,21 @@ const questions = [
 ];
 
 export function Help() {
-  const [query, setQuery] = useState("");
-  const matches = questions.filter(pair => pair.join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const [query, setQuery, { rows, pagination }] = useDirectory("search", "", questions,
+    (pair, search) => pair.join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   return <section className="wrap inside help">
     <div>
       <Intro label="Help center" title="How can we help?">Search common questions about buying, selling and saving listings.</Intro>
       <label><Search /><input type="search" placeholder="Search questions" aria-label="Search questions"
-        value={query} onChange={e => setQuery(e.target.value)} /></label>
+        value={query} maxLength={120} onChange={e => setQuery(e.target.value)} /></label>
       <a href="/how-it-works">Read the marketplace guide <ArrowRight /></a>
     </div>
     <div>
-      {matches.map(([title, text]) => <details key={title}>
+      {rows.map(([title, text]) => <details key={title}>
         <summary>{title}<Plus /></summary><p>{text}</p>
       </details>)}
-      {!matches.length && <div role="status">No questions found. <button onClick={() => setQuery("")}>Clear search</button></div>}
+      <Pager label="Help" pagination={pagination} />
+      {!rows.length && <div role="status">No questions found. <button onClick={() => setQuery("")}>Clear search</button></div>}
     </div>
   </section>;
 }

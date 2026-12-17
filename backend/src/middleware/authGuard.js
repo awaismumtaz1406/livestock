@@ -1,3 +1,4 @@
+import { rateStore } from "./rateStore.js";
 import { rateLimit } from "express-rate-limit";
 import { env } from "../config/env.js";
 
@@ -48,9 +49,10 @@ export function fields(...allowed) {
   };
 }
 
-export function limit(count, options = {}) {
+export function limit(count, options = {}, scope = "default") {
+  const windowMs = 15 * 60_000;
   return rateLimit({
-    windowMs: 15 * 60_000, limit: count, standardHeaders: true, legacyHeaders: false,
+    windowMs, ...(env.production && { store: rateStore(scope, windowMs) }), limit: count, standardHeaders: true, legacyHeaders: false,
     handler: (_req, res) => reject(res, "RATE_LIMITED", "rate_limit"),
     ...options,
   });

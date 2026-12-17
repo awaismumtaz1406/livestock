@@ -1,6 +1,8 @@
+import { requestFields } from "../services/idempotency.js";
 import { Schema, model } from "mongoose";
 
 const orderSchema = new Schema({
+  ...requestFields,
   buyerId: { type: Schema.Types.ObjectId, ref: "User" },
   sellerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
   listingId: { type: Schema.Types.ObjectId, ref: "AnimalListing", required: true, index: true },

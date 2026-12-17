@@ -39,7 +39,7 @@ export default function Hero({
             <Search />
             <input
               aria-label="Search livestock"
-              type="search"
+              type="search" maxLength={120}
               placeholder="Search breed, farm or city"
               value={f.search}
               onChange={(e) => change({ search: e.target.value })}
@@ -60,11 +60,11 @@ export default function Hero({
           </label>
           <div className="range">
             <Banknote />
-            <input type="number" min="0" placeholder="Min PKR"
+            <input type="number" max="999999999999999" min="0" placeholder="Min PKR"
               aria-label="Minimum PKR price" value={f.minPrice}
               onChange={(e) => change({ minPrice: e.target.value })} />
             –
-            <input type="number" min={f.minPrice || 0} placeholder="Max PKR"
+            <input type="number" max="999999999999999" min={f.minPrice || 0} placeholder="Max PKR"
               aria-label="Maximum PKR price" value={f.maxPrice}
               onChange={(e) => change({ maxPrice: e.target.value })} />
           </div>

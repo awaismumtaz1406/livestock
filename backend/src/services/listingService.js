@@ -1,8 +1,9 @@
-import { isObjectIdOrHexString } from "mongoose";
+import mongoose, { isObjectIdOrHexString } from "mongoose";
 import AnimalListing, { categories } from "../models/AnimalListing.js";
 import Inquiry from "../models/Inquiry.js";
 import Order from "../models/Order.js";
 import User from "../models/User.js";
+import { env } from "../config/env.js";
 
 function check(condition, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), { status });
@@ -41,25 +42,31 @@ function present(item) {
 
 export async function list({
   search = "", category = "", city = "", minPrice = 0, maxPrice = Number.MAX_SAFE_INTEGER,
-  sort = "newest", page = 1, limit = 24,
+  sort = "newest", page = 1, limit = 24, ids,
 }) {
   const low = number(minPrice, "minimum price", 0);
   const high = number(maxPrice, "maximum price", 0);
   page = number(page, "page");
   limit = number(limit, "limit");
   check(
-    low <= high && limit <= 100 && Number.isSafeInteger(page * limit) &&
+    low <= high && limit <= 100 && page <= 100000 && (!category || categories.includes(category)) &&
       ["newest", "asc", "desc"].includes(sort) &&
       [search, category, city].every((s) => typeof s === "string" && s.length <= 120),
     "Invalid filters",
   );
 
   const filter = { price: { $gte: low, $lte: high } };
+  if (ids !== undefined) {
+    check(typeof ids === "string" && ids.length <= 2500, "Invalid favorites");
+    const values = ids ? ids.split(",") : [];
+    check(values.every(id => /^[0-9a-f]{24}$/i.test(id)), "Invalid favorite ID");
+    filter._id = { $in: values };
+  }
   if (category) filter.category = category;
   if (city) filter.city = city;
   if (search.trim()) {
     const pattern = new RegExp(search.trim().replace(/[.*+?^$()|[\]\\]/g, "\\$&"), "i");
-    const sellers = await User.distinct("_id", { "sellerProfile.farmName": pattern });
+    const sellers = await User.distinct("_id", { ...verified, "sellerProfile.farmName": pattern });
     filter.$or = [
       { title: pattern }, { breed: pattern }, { city: pattern }, { category: pattern },
       { sellerId: { $in: sellers } },
@@ -67,7 +74,7 @@ export async function list({
   }
   const order = sort === "newest" ? { createdAt: -1 } : { price: sort === "asc" ? 1 : -1 };
   const [items, total, cities, breeds, farms] = await Promise.all([
-    AnimalListing.find(filter).sort({ ...order, _id: -1 }).skip((page - 1) * limit)
+    AnimalListing.find(filter).sort({ ...order, _id: sort === "asc" ? 1 : -1 }).skip((page - 1) * limit)
       .limit(limit).populate("sellerId", sellerFields),
     AnimalListing.countDocuments(filter),
     AnimalListing.distinct("city"),
@@ -75,7 +82,7 @@ export async function list({
     User.countDocuments(verified),
   ]);
   return {
-    items: items.map(present), categories, cities,
+    items: items.map(present), categories, cities: [...new Set([...cities, "Lahore", "Karachi", "Bahawalpur", "Multan", "Faisalabad", "Islamabad"])].sort(),
     stats: { farms, breeds: breeds.length, cities: cities.length },
     pagination: { page, limit, total, pages: Math.ceil(total / limit) },
   };
@@ -92,7 +99,7 @@ export async function find(id) {
   return present(item);
 }
 
-export async function create(data = {}, seller) {
+export async function create(data = {}, seller, metadata = {}) {
   check(seller.role === "seller" && seller.sellerProfile.verificationStatus === "verified",
     "Your farm must be approved before publishing.", 403);
   const { category, vaccinationStatus, images } = data;
@@ -101,8 +108,9 @@ export async function create(data = {}, seller) {
   check(Array.isArray(images) && images.length && images.length <= 20, "Provide 1–20 images");
   const photos = images.map((photo, index) => {
     const url = typeof photo === "string" ? photo : photo?.secureUrl;
-    check(typeof url === "string" && url.length <= 2048 && URL.canParse(url) &&
-      new URL(url).protocol === "https:", "Provide HTTPS image URLs");
+    check(typeof url === "string" && url.length <= 2048 && URL.canParse(url), "Provide HTTPS image URLs");
+    const parsed = new URL(url);
+    check(parsed.protocol === "https:" && !parsed.username && !parsed.password, "Use HTTPS photo links without credentials.");
     return {
       secureUrl: url,
       publicId: photo.publicId == null ? undefined : field(photo.publicId, "public ID"),
@@ -112,7 +120,7 @@ export async function create(data = {}, seller) {
 
   const city = seller.sellerProfile.city;
   const item = new AnimalListing({
-    sellerId: seller._id, category, city, vaccinationStatus, images: photos,
+    ...metadata, sellerId: seller._id, category, city, vaccinationStatus, images: photos,
     title: field(data.title, "title"), breed: field(data.breed, "breed"),
     ageMonths: number(data.ageMonths, "age"), weightKg: number(data.weightKg, "weight"),
     price: number(data.price, "price"),
@@ -130,14 +138,21 @@ function phone(data) {
   return contact;
 }
 
-export async function reserve(data = {}, buyer) {
+export async function reserve(data = {}, buyer, metadata = {}) {
+  if (env.production) {
+    return mongoose.connection.transaction(session => placeOrder(data, buyer, metadata, session));
+  }
+  return placeOrder(data, buyer, metadata, null);
+}
+
+async function placeOrder(data, buyer, metadata, session) {
   const buyerPhone = phone(data);
   const buyerName = buyer.name;
   const { listingId } = data;
   const listing = await AnimalListing.findOneAndUpdate(
     { _id: listingId, status: "available", sellerId: { $ne: buyer._id } },
     { $set: { status: "reserved" } },
-    { returnDocument: "after" },
+    { returnDocument: "after", session },
   );
   if (!listing) {
     check(await AnimalListing.exists({ _id: listingId }), "Listing not found", 404);
@@ -145,11 +160,12 @@ export async function reserve(data = {}, buyer) {
     check(false, "Animal already reserved or sold", 409);
   }
   const order = new Order({
-    listingId, buyerId: buyer._id, sellerId: listing.sellerId, amount: listing.price, buyerName, buyerPhone,
+    ...metadata, listingId, buyerId: buyer._id, sellerId: listing.sellerId, amount: listing.price, buyerName, buyerPhone,
   });
   try {
-    await order.save();
+    await order.save({ session });
   } catch (error) {
+    if (session) throw error;
     // Standalone MongoDB has no multi-document transactions. Check uncertain writes
     // before releasing only the hold that this request acquired.
     if (!(await Order.exists({ _id: order._id }))) {
@@ -163,12 +179,12 @@ export async function reserve(data = {}, buyer) {
   return { id: order.id, listingId, status: "pending" };
 }
 
-export async function inquire(data = {}, buyer) {
-  if (data.type === "Reserve") return reserve(data, buyer);
+export async function inquire(data = {}, buyer, metadata = {}) {
+  if (data.type === "Reserve") return reserve(data, buyer, metadata);
   check(data.type === "Inquire", "Choose a request type");
   const contact = phone(data);
   const { listingId } = data;
   check(await AnimalListing.exists({ _id: listingId }), "Listing not found", 404);
-  const request = await Inquiry.create({ listingId, contact });
+  const request = await Inquiry.create({ ...metadata, listingId, contact });
   return { id: request.id, listingId, status: "pending" };
 }

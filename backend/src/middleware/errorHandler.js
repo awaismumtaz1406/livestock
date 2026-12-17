@@ -1,7 +1,7 @@
 export const notFoundHandler = (req, res) => {
   res.status(404).json({
     status: "error",
-    message: `Route ${req.method} ${req.originalUrl} not found`,
+    message: "Route not found.",
   });
 };
 
@@ -12,6 +12,6 @@ export const errorHandler = (err, _req, res, _next) => {
   res.status(status).json({
     status: "error",
     message:
-      status === 500 ? "Internal server error" : err.message,
+      status >= 500 ? "Service unavailable. Try again shortly." : err.type === "entity.parse.failed" ? "Malformed JSON." : err.message,
   });
 };

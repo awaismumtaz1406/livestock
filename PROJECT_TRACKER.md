@@ -95,3 +95,10 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - Sign up with a new email to receive both a one-time link and six-digit code. On localhost open the link on the app computer or enter the code there. Set WEB_ORIGIN to the public HTTPS origin before deployment.
 - Both methods expire after 30 minutes. Five code attempts are allowed per message. The link remains usable after that limit. Verification consumes both methods. Resending after 60 seconds replaces the previous code and link.
 - Automated tests use local files or a mock transport. SMTP authentication was checked separately.
+
+## Phase 12 — Tester readiness · 2026-12-17
+
+- Added URL-based filters and pagination, listing deep links, saved-list filtering before paging, dashboard pagination, offline and timeout feedback, and recovery from interrupted submissions.
+- Added MongoDB-backed idempotency for marketplace writes and review actions. Production uses transactional reservations, shared rate limits and a single Vercel API entry point.
+- Verified both linters, Vite build, 11 backend tests and 20 browser tests. A temporary local replica set passed the production handler check including a forced order failure and concurrent retry.
+- The hosted preview, its environment and deployed email delivery remain unverified. See VERCEL_TESTING.md before inviting testers.

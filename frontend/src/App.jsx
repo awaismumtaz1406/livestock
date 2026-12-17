@@ -1,158 +1,215 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import Header, { Footer, pages, path } from "./components/Header";
 import Hero from "./components/Hero";
 import Marketplace, { Dialog } from "./components/Marketplace";
+import { pageNumber } from "./components/Pager";
 import { Breeds, Guide, Help, Missing } from "./components/Information";
 import Workspace from "./components/Workspace";
 import Account, { accountPages } from "./components/Account";
 import { api } from "./services/api";
 
-const defaults = {
-  search: "",
-  category: "",
-  city: "",
-  minPrice: "",
-  maxPrice: "",
-  sort: "newest",
-  saved: false,
-};
-const params = new URLSearchParams(location.search);
+const defaults = { search: "", category: "", city: "", minPrice: "", maxPrice: "", sort: "newest", saved: false, page: 1 };
 const admin = path === "/admin";
 const home = path === "/";
+const empty = { items: [], categories: ["Cattle", "Goat", "Sheep", "Buffalo", "Camel"], cities: [] };
+const validId = id => typeof id === "string" && /^[a-f0-9]{24}$/.test(id);
 document.title = (home ? "Livestock marketplace" : pages[path] || accountPages[path] || "Page not found") + " | Online Airtel";
 
+function readFilters() {
+  const q = new URLSearchParams(location.search);
+  const text = key => (q.get(key) || "").slice(0, 120);
+  const price = key => /^\d{1,15}$/.test(text(key)) ? text(key) : "";
+  return {
+    search: text("search"), city: text("city"),
+    category: ["Cattle", "Goat", "Sheep", "Buffalo", "Camel"].includes(text("category")) ? text("category") : "",
+    sort: ["asc", "desc"].includes(text("sort")) ? text("sort") : "newest",
+    saved: q.get("saved") === "1", page: pageNumber(q.get("page")),
+    minPrice: price("minPrice"), maxPrice: price("maxPrice"),
+  };
+}
+
+function writeFilters(filters, listing, replace) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== defaults[key]) query.set(key, key === "saved" ? "1" : value);
+  }
+  if (listing) query.set("listing", listing);
+  const url = "/" + (query.size ? "?" + query : "") + location.hash;
+  if (url !== location.pathname + location.search + location.hash) {
+    history[replace ? "replaceState" : "pushState"](null, "", url);
+  }
+}
+
+function selectedListing() {
+  const id = new URLSearchParams(location.search).get("listing");
+  return home && validId(id) ? id : null;
+}
+
 export default function App() {
-  const [user, setUser] = useState(undefined);
+  const [user, setUser] = useState();
+  const [sessionError, sessionFailed] = useState("");
+  const [filters, set] = useState(readFilters);
+  const [data, receive] = useState(empty);
+  const [message, report] = useState("Loading listings…");
+  const [modal, open] = useState(selectedListing);
+  const [offline, setOffline] = useState(!navigator.onLine);
+  const [warning, warn] = useState("");
+  const [saved, save] = useState(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem("favorites"));
+      return Array.isArray(ids) ? [...new Set(ids.filter(validId))].slice(0, 100) : [];
+    } catch { return []; }
+  });
+  const identity = user?.id;
+  const ready = user !== undefined;
+  const favorites = filters.saved ? saved.join(",") : undefined;
+
   useEffect(() => {
-    let active = true;
+    let revision = 0;
     async function refreshUser() {
+      const current = ++revision;
+      setOffline(!navigator.onLine);
       try {
         const result = await api.auth(admin ? "admin/me" : "me");
-        if (active) setUser(result.user);
-      } catch {
-        if (active) { setUser(null); open(null); }
+        if (current !== revision) return;
+        setUser(result.user);
+        sessionFailed("");
+      } catch (error) {
+        if (current !== revision) return;
+        if (![401, 403].includes(error.status)) {
+          sessionFailed(error.message);
+          return;
+        }
+        setUser(null);
+        sessionFailed("");
       }
     }
     refreshUser();
-    window.addEventListener("focus", refreshUser);
-    window.addEventListener("pageshow", refreshUser);
+    function goingOffline() { setOffline(true); }
+    window.addEventListener("offline", goingOffline);
+    const events = ["focus", "pageshow", "online"];
+    const check = setInterval(() => {
+      if (!document.hidden && navigator.onLine) refreshUser();
+    }, 60000);
+    events.forEach(name => window.addEventListener(name, refreshUser));
     return () => {
-      active = false;
-      window.removeEventListener("focus", refreshUser);
-      window.removeEventListener("pageshow", refreshUser);
+      revision++;
+      clearInterval(check);
+      window.removeEventListener("offline", goingOffline);
+      events.forEach(name => window.removeEventListener(name, refreshUser));
     };
   }, []);
-  const [filters, set] = useState({
-    ...defaults,
-    search: params.get("search") || "",
-    category: params.get("category") || "",
-    saved: params.get("saved") === "1",
-  });
-  const [data, receive] = useState({ items: [], categories: [], cities: [] });
-  const [message, report] = useState("Loading listings…");
-  const [modal, open] = useState(null);
-  const [saved, save] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("favorites")) || [];
-    } catch {
-      return [];
-    }
-  });
+
   useEffect(() => {
-    if (location.hash === "#explore") document.getElementById("explore")?.scrollIntoView();
+    if (!home) return;
+    function restore() {
+      const state = readFilters();
+      set(state);
+      open(selectedListing());
+      writeFilters(state, selectedListing(), true);
+      if (location.hash === "#explore") document.getElementById("explore")?.scrollIntoView();
+    }
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
   }, []);
+
   function change(patch) {
-    if (location.search) history.replaceState(null, "", "/" + location.hash);
-    set((prev) => ({ ...prev, ...patch }));
+    if (!home) return;
+    const next = { ...filters, page: 1, ...patch };
+    const typing = ["search", "minPrice", "maxPrice"].some(key => key in patch);
+    open(null);
+    writeFilters(next, null, typing && Object.keys(patch).length === 1);
+    set(next);
   }
   function toggle(id) {
-    const next = saved.includes(id)
-      ? saved.filter((v) => v !== id)
-      : [...saved, id];
+    if (!saved.includes(id) && saved.length === 100) return warn("Remove a favorite before saving more than 100 animals.");
+    const next = saved.includes(id) ? saved.filter(v => v !== id) : [...saved, id];
     save(next);
-    try {
-      localStorage.setItem("favorites", JSON.stringify(next));
-    } catch {
-      report("Favorites are only available for this session.");
-    }
+    warn("");
+    try { localStorage.setItem("favorites", JSON.stringify(next)); }
+    catch { warn("Favorites are available only in this tab."); }
   }
-  const ready = user !== undefined;
-  const identity = user?.id;
+
   useEffect(() => {
-    if (admin || !ready) return;
+    if (!home || !ready || offline) return;
     const controller = new AbortController();
-    const params = Object.fromEntries(
-      Object.entries(filters).filter(([k, v]) => k !== "saved" && v !== ""),
-    );
-    const timer = setTimeout(() => {
-      api
-        .list(home ? params : { limit: 1 }, controller.signal)
-        .then((result) => {
-          receive(result);
-          report("");
-        })
-        .catch((e) => {
-          if (!controller.signal.aborted)
-            report(
-              "Could not load listings. Check the API and retry. " + e.message,
-            );
-        });
-    }, 120);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [filters, identity, ready]);
-  function reset() {
-    change(defaults);
-  }
+    const { saved: onlySaved, ...params } = filters;
+    if (onlySaved) params.ids = favorites;
+    if (params.minPrice && params.maxPrice && Number(params.minPrice) > Number(params.maxPrice)) {
+      report("Minimum price must be less than or equal to maximum price.");
+      return;
+    }
+    const timer = setTimeout(async () => {
+      report("Loading listings…");
+      try {
+        const result = await api.list({
+          ...Object.fromEntries(Object.entries(params).filter(([key, value]) => key === "ids" || value !== "")),
+          limit: 6,
+        }, controller.signal);
+        if (controller.signal.aborted) return;
+        const last = Math.max(1, result.pagination.pages);
+        if (filters.page > last || (filters.city && !result.cities.includes(filters.city))) {
+          const next = { ...filters, page: Math.min(filters.page, last) };
+          if (!result.cities.includes(filters.city)) next.city = "";
+          writeFilters(next, selectedListing(), true);
+          set(next);
+          return;
+        }
+        receive(result);
+        report("");
+      } catch (error) {
+        if (!controller.signal.aborted) report(error.message);
+      }
+    }, 150);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [filters, favorites, identity, ready, offline]);
+
+  const reset = () => change(defaults);
+  const refresh = () => set(prev => ({ ...prev }));
   function sell() {
     if (path === "/seller" && user?.sellerProfile?.verificationStatus === "verified") open("sell");
     else location.assign("/seller");
   }
-  function posted(item) {
-    if (path === "/seller") return location.reload();
-    if (!home) return location.assign("/#explore");
-    receive((old) => ({ ...old, items: [item, ...old.items] }));
-    reset();
+  function close() {
+    if (home) writeFilters(filters, null, true);
     open(null);
-    document.querySelector("#explore").scrollIntoView();
   }
-  return (
-    <>
-      {admin ? <header><div className="wrap row"><a className="brand" href="/admin">Online Airtel</a><a href="/">Marketplace</a></div></header> : <Header
-        user={user}
-        reset={reset}
-        count={saved.length}
-        saved={filters.saved}
-        showSaved={() => {
-          if (!home) return location.assign("/?saved=1#explore");
-          change({ ...defaults, saved: !filters.saved });
-          document.getElementById("explore").scrollIntoView();
-        }}
-      />}
-      <main>
-        {home ? <>
-          <Hero {...{ filters, change, data, reset }} />
-          <Marketplace
-            signedIn={!!user}
-            {...{ filters, change, saved, toggle, reset, message }}
-            open={item => user ? open(item) : location.assign("/signup")}
-            items={data.items.filter(
-              (i) => !filters.saved || saved.includes(i.id),
-            )}
-          />
-        </> : path === "/breeds" ? <Breeds />
-          : path === "/how-it-works" ? <Guide sell={sell} />
-          : path === "/help" ? <Help />
-          : user && accountPages[path] && path !== "/verify-email"
-            ? <Workspace key={user.id} path={["/login", "/signup"].includes(path) ? "/account" : path} {...{ user, sell }} />
-          : accountPages[path] ? <Account path={path} user={user} /> : <Missing />}
-      </main>
-      {!admin && <Footer user={user} reset={reset} categories={data.categories} />}
-      {modal && user && (
-        <Dialog {...{ modal, data, posted, user }} refresh={() => change({})} close={() => open(null)} />
-      )}
-    </>
-  );
+  return <>
+    {admin ? <header><div className="wrap row"><a className="brand" href="/admin">Online Airtel</a><a href="/">Marketplace</a></div></header> : <Header
+      user={user} reset={reset} count={saved.length} saved={filters.saved}
+      showSaved={() => {
+        if (!home) return location.assign("/?saved=1#explore");
+        change({ ...defaults, saved: !filters.saved });
+        document.getElementById("explore").scrollIntoView();
+      }}
+    />}
+    <main>
+      {(offline || sessionError) && <div role="alert" className="wrap notice">
+        {offline ? "You’re offline. Reconnect to see current information." : sessionError}
+        <button onClick={() => location.reload()}>Reload page</button>
+      </div>}
+      {warning && <p className="wrap notice" role="status">{warning}</p>}
+      {sessionError && !ready ? null : home ? <>
+        <Hero {...{ filters, change, data, reset }} />
+        {modal && user === null && <p className="wrap notice">Please <a href={"/login?listing=" + modal}>log in</a> to view this listing.</p>}
+        <Marketplace signedIn={!!user} pagination={data.pagination}
+          {...{ filters, change, saved, toggle, reset, message, refresh }}
+          open={item => {
+            if (!user) return location.assign("/signup?listing=" + item.id);
+            writeFilters(filters, item.id, false);
+            open(item.id);
+          }}
+          items={message ? [] : data.items}
+        />
+      </> : path === "/breeds" ? <Breeds />
+        : path === "/how-it-works" ? <Guide sell={sell} />
+        : path === "/help" ? <Help />
+        : user && accountPages[path] && path !== "/verify-email"
+          ? <Workspace key={user.id} path={["/login", "/signup"].includes(path) ? "/account" : path} {...{ user, sell }} />
+        : accountPages[path] ? <Account path={path} user={user} /> : <Missing />}
+    </main>
+    {!admin && <Footer user={user} reset={reset} categories={data.categories} />}
+    {modal && user && (modal !== "sell" || user.sellerProfile?.verificationStatus === "verified") && <Dialog key={user.id + modal} {...{ modal, data, user, refresh, close }} posted={() => location.reload()} />}
+  </>;
 }

@@ -34,7 +34,7 @@ const clearVerification = {
   verificationCodeHash: 1, verificationAttempts: 1,
 };
 
-router.post(["/signup", "/resend"], limit(10), fields("email"), async (req, res) => {
+router.post(["/signup", "/resend"], limit(10, {}, "signup"), fields("email"), async (req, res) => {
   const email = emailOf(req.body.email);
   if (!email) return reject(res, "INVALID_EMAIL");
   const token = randomToken();
@@ -105,16 +105,16 @@ async function finishSignup(req, res) {
   res.json({ email: user.email });
 }
 
-const verifyLimit = limit(15);
+const verifyLimit = limit(15, {}, "verification");
 router.post("/verify-email", verifyLimit, fields("token", "name", "password", "role"), finishSignup);
 router.post("/verify-code", verifyLimit, fields("email", "code", "name", "password", "role"), finishSignup);
 
 const byAccount = limit(10, {
   keyGenerator: req => digest(req.body.email.trim().toLowerCase()),
   skipSuccessfulRequests: true,
-});
+}, "account");
 
-const loginLimit = limit(15);
+const loginLimit = limit(15, {}, "login");
 const login = (admin, rotate = false) => async (req, res) => {
   const email = emailOf(req.body.email);
   const { password, newPassword } = req.body;
