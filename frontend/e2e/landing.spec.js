@@ -105,7 +105,7 @@ test("post and reserve a listing", async ({ page }, info) => {
     price: "130000",
     ageMonths: "18",
     weightKg: "270",
-    photo: "https://example.org/photo.jpg",
+    photo: "https://res.cloudinary.com/demo/image/upload/sample.jpg",
   })) {
     await page.locator("input[name=" + name + "]").fill(value);
   }

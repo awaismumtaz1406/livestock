@@ -45,6 +45,10 @@ test("marketplace lifecycle and validation", async (t) => {
         : { headers: { cookie: actor?.cookie || "" } },
     );
     assert.equal(res.status, status);
+    if (status < 300 && path.startsWith("auth/workspace/") && !path.includes("apply")) {
+      const expected = path.includes("reviews") && body ? 60 : 120;
+      assert.equal(res.headers.get("ratelimit-policy"), expected + ";w=900");
+    }
     return res.json();
   }
   assert.equal((await call("health/db")).connected, true);
@@ -89,7 +93,7 @@ test("marketplace lifecycle and validation", async (t) => {
   const sample = {
     ...items[0],
     title: "Sample Test",
-    images: ["https://example.org/test.png"],
+    images: ["https://res.cloudinary.com/demo/image/upload/sample.jpg"],
   };
   const ws = "auth/workspace/";
   await call("listings", 401, sample, null);
@@ -116,6 +120,7 @@ test("marketplace lifecycle and validation", async (t) => {
   await call(ws + "reviews", 200, second, admin, reviewKey);
   await call(ws + "reviews", 200, second, admin, reviewKey);
   await call(ws + "reviews", 409, second, admin);
+  await call("listings", 400, { ...sample, images: ["https://example.org/test.png"] }, seller);
   const listingKey = randomUUID();
   const create = () => call("listings", 201, { ...sample, sellerId: buyer.id }, seller, listingKey);
   const [item, duplicate] = await Promise.all([create(), create()]);

@@ -172,7 +172,7 @@ function ListingForm({ data }) {
         ["ageMonths", "Age (months)", "number"],
         ["weightKg", "Live weight (kg)", "number"],
         ["price", "Price (PKR)", "number"],
-        ["photo", "Photo URL (HTTPS)", "url"],
+        ["photo", "Cloudinary image URL (HTTPS)", "url"],
       ].map(([name, label, type]) => (
         <label key={name}>
           {label}

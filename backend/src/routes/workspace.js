@@ -30,7 +30,7 @@ async function repeated(id, metadata) {
 }
 
 
-router.get("/activity", requireUser, async (req, res) => {
+router.get("/activity", requireUser, limit(120, {}, "activity"), async (req, res) => {
   const id = req.user._id;
   const recent = { createdAt: -1, _id: -1 };
   const [listings, orders, incoming, inquiries] = await Promise.all([
@@ -67,7 +67,7 @@ router.post("/apply", requireUser, limit(8, {}, "apply"), fields("farmName", "ci
   res.status(201).json({ status: "pending" });
 });
 
-router.get("/reviews", requireAdmin, async (req, res) => {
+router.get("/reviews", requireAdmin, limit(120, {}, "review-read"), async (req, res) => {
   const pending = await pageOf(User.find({
     role: "seller", emailVerifiedAt: { $ne: null }, "sellerProfile.applicationId": { $exists: true },
     "sellerProfile.verificationStatus": "pending",
@@ -76,7 +76,7 @@ router.get("/reviews", requireAdmin, async (req, res) => {
   res.json({ pending: pending.items, pagination: { page: pending.pagination } });
 });
 
-router.post("/reviews", requireAdmin, fields("sellerId", "applicationId", "decision", "note"), async (req, res) => {
+router.post("/reviews", requireAdmin, limit(60, {}, "review-write"), fields("sellerId", "applicationId", "decision", "note"), async (req, res) => {
   const { sellerId, applicationId, decision, note } = req.body;
   if (!isObjectIdOrHexString(sellerId) || !applicationId || !["verified", "rejected"].includes(decision)
     || note.length > 240 || (decision === "rejected" && !note.trim())) {

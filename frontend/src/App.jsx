@@ -93,7 +93,7 @@ export default function App() {
       } catch (error) {
         if (current !== revision) return;
         if (![401, 403].includes(error.status)) {
-          setUser(undefined);
+          setUser(previous => previous === null ? null : undefined);
           sessionFailed(error.message);
           return;
         }
@@ -212,7 +212,7 @@ export default function App() {
         <button onClick={() => location.reload()}>Reload page</button>
       </div>}
       {warning && <p className="wrap notice" role="status">{warning}</p>}
-      {sessionError && !publicPage && !["/signup", "/verify-email"].includes(path) ? null : home ? <>
+      {sessionError && user !== null && !publicPage && !["/signup", "/verify-email"].includes(path) ? null : home ? <>
         <Hero {...{ filters, change, data, reset }} />
         {modal && user === null && <p className="wrap notice">Please <a href={"/login?listing=" + modal}>log in</a> to view this listing.</p>}
         <Marketplace signedIn={!!user} pagination={data.pagination}

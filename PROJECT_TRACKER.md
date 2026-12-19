@@ -109,3 +109,9 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - Both linters, production build, 11 backend tests, 26 desktop/mobile Chromium tests and an isolated production replica-set run passed. Both npm audits reported zero known vulnerabilities.
 - Read-only Atlas checks passed. Staging had zero listings, zero legacy inquiries and no verified administrator. The existing local preview showed seven listings. SMTP authentication passed without sending mail.
 - Before onboarding testers, rotate shared credentials, configure staging access, verify a dedicated admin account, add sample data and test email delivery and the complete flow on the hosted preview. No deployment performed.
+
+## Phase 14 - Staging release checks, 20 December 2026
+
+- Applied the login recovery, TLS, Cloudinary and workspace rate-limit patches. Both linters, build, 12 backend tests and 28 Chromium checks passed.
+- Atlas responded over verified TLS using its explicit seed list. The current network failed TXT resolution. Provision a dedicated least-privilege staging account and rotate previously disclosed credentials before enabling hosted tests.
+- Keep tester invitations on hold until database health, mail verification, admin onboarding and seller activity pass on the hosted deployment.

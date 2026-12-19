@@ -88,3 +88,14 @@ test("signup with a code while resend is cooling down", async ({ page }) => {
     expect(result.status()).toBe(400);
   }
 });
+
+test("temporary session refresh failure retains guest login input", async ({ page }) => {
+  await page.route("**/auth/me", route => route.fulfill({ status: 401, json: { message: "Please log in." } }));
+  await page.goto("/login");
+  const email = page.getByLabel("Email address");
+  await email.fill("guest@example.org");
+  await page.route("**/auth/me", route => route.fulfill({ status: 503, json: { message: "Session unavailable" } }));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("alert")).toContainText("Session unavailable");
+  await expect(email).toHaveValue("guest@example.org");
+});

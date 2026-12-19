@@ -111,8 +111,10 @@ export async function create(data = {}, seller, metadata = {}) {
     check(typeof url === "string" && url.length <= 2048 && URL.canParse(url), "Provide HTTPS image URLs");
     const parsed = new URL(url);
     check(parsed.protocol === "https:" && !parsed.username && !parsed.password, "Use HTTPS photo links without credentials.");
+    check(parsed.host === "res.cloudinary.com" && /^\/[^/]+\/image\/upload\//.test(parsed.pathname),
+      "Use a Cloudinary image upload URL.");
     return {
-      secureUrl: url,
+      secureUrl: parsed.href,
       publicId: photo.publicId == null ? undefined : field(photo.publicId, "public ID"),
       isPrimary: index === Math.max(0, images.findIndex((p) => p?.isPrimary === true)),
     };
