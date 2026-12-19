@@ -73,7 +73,7 @@ function Summary({ item: i, preview = false }) {
   );
 }
 export default function Marketplace({
-  signedIn, pagination, refresh,
+  demo, signedIn, pagination, refresh,
   items,
   filters,
   change,
@@ -137,9 +137,10 @@ export default function Marketplace({
             </button>
             <div className="body">
               <Summary item={i} preview={!signedIn} />
+              {demo ? <a className="book" href="/how-it-works">Buying guide <ArrowUpRight /></a> :
               <button className="book" onClick={() => open(i)}>
                 {!signedIn ? "Sign up to see details" : i.status !== "available" ? "View details" : "Details & reservation"} <ArrowUpRight />
-              </button>
+              </button>}
             </div>
           </article>
         ))}

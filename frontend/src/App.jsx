@@ -55,6 +55,7 @@ function selectedListing() {
 
 export default function App() {
   const [user, setUser] = useState();
+  const [demo, setDemo] = useState(false);
   const [sessionError, sessionFailed] = useState("");
   const [filters, set] = useState(readFilters);
   const [data, receive] = useState(empty);
@@ -72,7 +73,7 @@ export default function App() {
   const canBrowse = user !== undefined || Boolean(sessionError);
   const publicPage = Boolean(pages[path]);
   const filtered = Object.keys(defaults).some(key => key !== "page" && filters[key] !== defaults[key]);
-  const indexable = publicPage && !(home && (filtered || modal));
+  const indexable = !demo && publicPage && !(home && (filtered || modal));
   const canonical = new URL(publicPage ? path : "/", location.origin);
   const params = new URLSearchParams(location.search);
   const page = home ? filters.page : pageNumber(params.get("page"));
@@ -88,6 +89,7 @@ export default function App() {
       try {
         const result = await api.auth(admin ? "admin/me" : "me");
         if (current !== revision) return;
+        setDemo(result.demo === true);
         setUser(result.user);
         sessionFailed("");
       } catch (error) {
@@ -199,7 +201,7 @@ export default function App() {
   return <>
     {indexable ? <link rel="canonical" href={canonical.href} /> : <meta name="robots" content="noindex,follow" />}
     {admin ? <header><div className="wrap row"><a className="brand" href="/admin">Online Airtel</a><a href="/">Marketplace</a></div></header> : <Header
-      user={user} reset={reset} count={saved.length} saved={filters.saved}
+      demo={demo} user={user} reset={reset} count={saved.length} saved={filters.saved}
       showSaved={() => {
         if (!home) return location.assign("/?saved=1#explore");
         change({ ...defaults, saved: !filters.saved });
@@ -207,6 +209,7 @@ export default function App() {
       }}
     />}
     <main>
+      {demo && <p className="wrap notice">Read-only preview with sample animals. Browse, filter and save favorites on this device.</p>}
       {(offline || sessionError) && <div role="alert" className="wrap notice">
         {offline ? "You’re offline. Reconnect to see current information." : sessionError}
         <button onClick={() => location.reload()}>Reload page</button>
@@ -214,8 +217,8 @@ export default function App() {
       {warning && <p className="wrap notice" role="status">{warning}</p>}
       {sessionError && user !== null && !publicPage && !["/signup", "/verify-email"].includes(path) ? null : home ? <>
         <Hero {...{ filters, change, data, reset }} />
-        {modal && user === null && <p className="wrap notice">Please <a href={"/login?listing=" + modal}>log in</a> to view this listing.</p>}
-        <Marketplace signedIn={!!user} pagination={data.pagination}
+        {!demo && modal && user === null && <p className="wrap notice">Please <a href={"/login?listing=" + modal}>log in</a> to view this listing.</p>}
+        <Marketplace demo={demo} signedIn={!!user} pagination={data.pagination}
           {...{ filters, change, saved, toggle, reset, message, refresh }}
           open={item => {
             if (!user) return location.assign("/signup?listing=" + item.id);
@@ -227,6 +230,12 @@ export default function App() {
       </> : path === "/breeds" ? <Breeds />
         : path === "/how-it-works" ? <Guide sell={sell} />
         : path === "/help" ? <Help />
+        : accountPages[path] && user === undefined && !sessionError ? <p className="wrap notice" role="status">Checking account access...</p>
+        : demo && accountPages[path] ? <section className="wrap inside">
+          <h1>Browse the marketplace</h1>
+          <p>Accounts, seller applications and reservations are unavailable in this preview.</p>
+          <a href="/#explore" className="solid action">Explore livestock</a>
+        </section>
         : user && accountPages[path] && path !== "/verify-email"
           ? <Workspace key={user.id} path={["/login", "/signup"].includes(path) ? "/account" : path} {...{ user, sell }} />
         : accountPages[path] ? <Account path={path} user={user} /> : <Missing />}

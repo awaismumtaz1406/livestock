@@ -3,7 +3,7 @@ import AnimalListing from "../models/AnimalListing.js";
 import User from "../models/User.js";
 
 // Last column selects the matching category portrait in the bundled photo sheet.
-const animals = [
+export const animals = [
   ["Sahiwal", "Cattle", 30, 485, 245000, "Lahore", "Ravi Cattle Farm", 0],
   ["Beetal", "Goat", 16, 58, 78000, "Faisalabad", "Chenab Livestock", 1],
   ["Kajli", "Sheep", 18, 64, 92000, "Multan", "Orchard Farm", 2],

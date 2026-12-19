@@ -281,3 +281,18 @@ test("empty staging marketplace links to farm registration", async ({ page }) =>
   await expect(page).toHaveURL(/\/seller$/);
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
 });
+
+test("read-only preview keeps account forms and reservation actions unavailable", async ({ page }) => {
+  await page.route("**/auth/**/me", route => route.fulfill({ json: { user: null, demo: true } }));
+  await page.route("**/auth/me", route => route.fulfill({ json: { user: null, demo: true } }));
+  await page.goto("/");
+  await expect(page.getByText(/Read-only preview/)).toBeVisible();
+  await page.getByRole("button", { name: "Goat", exact: true }).click();
+  await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.locator("article .book").first()).toHaveText("Buying guide");
+  for (const path of ["/signup", "/login", "/admin", "/seller"]) {
+    await page.goto(path);
+    await expect(page.getByText(/unavailable in this preview/)).toBeVisible();
+    await expect(page.locator("form")).toHaveCount(0);
+  }
+});

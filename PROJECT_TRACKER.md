@@ -115,3 +115,8 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - Applied the login recovery, TLS, Cloudinary and workspace rate-limit patches. Both linters, build, 12 backend tests and 28 Chromium checks passed.
 - Atlas responded over verified TLS using its explicit seed list. The current network failed TXT resolution. Provision a dedicated least-privilege staging account and rotate previously disclosed credentials before enabling hosted tests.
 - Keep tester invitations on hold until database health, mail verification, admin onboarding and seller activity pass on the hosted deployment.
+
+## Read-only catalog preview
+
+- Added an explicit READ_ONLY_DEMO=1 setting for the Vercel staging project. It uses the bundled seven sample animals and supports search, filters, favorites and pagination.
+- Account creation, login, private details, administration and all writes remain disabled in this mode. No database or email credentials are required. See VERCEL_TESTING.md for the connected staging procedure.
