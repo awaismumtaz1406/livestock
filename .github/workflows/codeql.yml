@@ -1,0 +1,20 @@
+name: CodeQL SAST
+on:
+  push:
+    branches: ['feature/**', development, production, main]
+  pull_request:
+    branches: [development, production, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4

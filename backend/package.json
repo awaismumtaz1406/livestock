@@ -1,0 +1,34 @@
+{
+  "name": "livestock-backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "lint": "eslint . --max-warnings 0",
+    "test": "node --test",
+    "mail:test": "node src/scripts/testMail.js",
+    "seed": "node src/scripts/seed.js",
+    "grant-admin": "node src/scripts/grantAdmin.js"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "mongoose": "^9.13.5",
+    "morgan": "^1.12.1",
+    "nodemailer": "^10.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
+  }
+}
