@@ -40,6 +40,12 @@ try {
   const reserve = () => fetch(base + "orders/reserve", {
     method: "POST", headers, body: JSON.stringify({ listingId: listing.id, contact: "03001234567" }),
   });
+  const noOrigin = await fetch(base + "orders/reserve", {
+    method: "POST", headers: { cookie: headers.cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ listingId: listing.id, contact: "03001234567" }),
+  });
+  assert.equal(noOrigin.status, 403);
+  assert.equal((await noOrigin.json()).code, "ORIGIN_BLOCKED");
   const failed = Order.prototype.save;
   Order.prototype.save = async () => { throw new Error("Simulated failure"); };
   assert.equal((await reserve()).status, 500);

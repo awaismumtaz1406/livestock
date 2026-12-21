@@ -1,6 +1,7 @@
 import { Router, json } from "express";
 import cookieParser from "cookie-parser";
 import { guard, fields, reject, limit, authError } from "../middleware/authGuard.js";
+import { verifyAdminCode } from "../services/adminMfa.js";
 import { randomBytes, randomInt } from "node:crypto";
 import { validPassword, hashPassword, matchesPassword } from "../services/passwords.js";
 import { env } from "../config/env.js";
@@ -126,6 +127,8 @@ const login = (admin, rotate = false) => async (req, res) => {
   };
   const user = await User.findOne(account).select("+passwordHash +temporaryPasswordExpires");
   if (!await matchesPassword(password, user?.passwordHash)) return invalid();
+  const factor = admin && verifyAdminCode(email, req.body.otp);
+  if (admin && !factor) return reject(res, "INVALID_LOGIN");
   if (user.temporaryPasswordExpires) {
     if (!admin || user.temporaryPasswordExpires <= new Date()) return invalid();
     if (!rotate) return reject(res, "CHANGE_REQUIRED");
@@ -135,10 +138,16 @@ const login = (admin, rotate = false) => async (req, res) => {
   const token = randomToken();
   const maxAge = admin ? 60 * minute : lifetime;
   const update = { sessionHash: digest(token), sessionExpires: new Date(Date.now() + maxAge) };
+  if (admin) Object.assign(update, factor);
   if (rotate) update.passwordHash = await hashPassword(newPassword);
   // Recheck the credential and role atomically before issuing the cookie.
   const signedIn = await User.findOneAndUpdate({
     ...account, _id: user._id, passwordHash: user.passwordHash,
+    // Consume a time step in the same database write that grants the session.
+    ...(admin && { $or: [
+      { adminKeyId: { $ne: factor.adminKeyId } },
+      { adminStep: { $lt: factor.adminStep } },
+    ] }),
     temporaryPasswordExpires: rotate ? { $gt: new Date() } : null,
   }, {
     $set: update, ...(rotate && { $unset: { temporaryPasswordExpires: 1 } }),
@@ -149,12 +158,13 @@ const login = (admin, rotate = false) => async (req, res) => {
 
 const credentials = fields("email", "password");
 router.post("/login", loginLimit, credentials, byAccount, login(false));
-router.post("/admin/login", loginLimit, credentials, byAccount, login(true));
-router.post("/admin/activate", loginLimit, fields("email", "password", "newPassword"), byAccount, login(true, true));
+router.post("/admin/login", loginLimit, fields("email", "password", "otp"), byAccount, login(true));
+router.post("/admin/activate", loginLimit, fields("email", "password", "newPassword", "otp"), byAccount, login(true, true));
 
 const me = (req, res) => res.json({ user: profile(req.user) });
-router.get("/me", requireUser, me);
-router.get("/admin/me", requireAdmin, me);
+const sessionLimit = limit(600, {}, "session");
+router.get("/me", sessionLimit, requireUser, me);
+router.get("/admin/me", sessionLimit, requireAdmin, me);
 router.use("/workspace", workspace);
 
 const logout = name => async (req, res) => {
@@ -164,8 +174,8 @@ const logout = name => async (req, res) => {
   }, { $unset: { sessionHash: 1, sessionExpires: 1 } });
   res.clearCookie(name, options).json({ success: true });
 };
-router.post("/logout", fields(), logout(cookie));
-router.post("/admin/logout", fields(), logout(adminCookie));
+router.post("/logout", sessionLimit, fields(), logout(cookie));
+router.post("/admin/logout", sessionLimit, fields(), logout(adminCookie));
 
 router.use((_req, res) => res.status(404).json({ code: "NOT_FOUND", message: "Account route not found." }));
 router.use(authError);

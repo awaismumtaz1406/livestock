@@ -10,9 +10,12 @@ import AnimalListing from "../src/models/AnimalListing.js";
 import User from "../src/models/User.js";
 import { adminCookie, cookie, digest } from "../src/middleware/session.js";
 import { randomBytes } from "node:crypto";
+import { testKeys } from "../test-support/otp.js";
+import { adminKeyId } from "../src/services/adminMfa.js";
 import Order from "../src/models/Order.js";
 
 test("marketplace lifecycle and validation", async (t) => {
+  process.env.CLOUDINARY_CLOUD_NAME = "demo";
   await connectDB("mongodb://127.0.0.1:27017/test_" + randomUUID());
   t.after(async () => {
     await mongoose.connection.dropDatabase();
@@ -22,9 +25,11 @@ test("marketplace lifecycle and validation", async (t) => {
   const server = app.listen(0, "127.0.0.1");
   t.after(() => server.close());
   await once(server, "listening");
+  process.env.ADMIN_TOTP_KEYS = testKeys(["admin@example.org"]);
   async function identity(name, role) {
     const token = randomBytes(32).toString("hex");
     const user = await User.create({
+      ...(role === "admin" && { adminKeyId: adminKeyId(name + "@example.org") }),
       name, role, email: name + "@example.org", emailVerifiedAt: new Date(),
       sessionHash: digest(token), sessionExpires: new Date(Date.now() + 60000),
     });

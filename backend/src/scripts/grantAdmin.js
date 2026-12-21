@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
 import { connectDB } from "../config/db.js";
+import { adminKeyId } from "../services/adminMfa.js";
 import User from "../models/User.js";
 
 // Database operator only. There is deliberately no public role assignment endpoint.
 const email = process.argv[2]?.trim().toLowerCase();
 if (!email || !email.includes("@")) throw new Error("Usage: npm run grant-admin -- <verified buyer email>");
+if (!adminKeyId(email)) throw new Error("Provision a unique authenticator key for this account first.");
 try {
   await connectDB();
   const account = await User.findOneAndUpdate({

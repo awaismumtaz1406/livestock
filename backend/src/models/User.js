@@ -12,6 +12,8 @@ const userSchema = new Schema({
   verificationAttempts: { type: Number, select: false },
   verificationExpires: { type: Date, select: false },
   verificationSentAt: { type: Date, select: false },
+  adminStep: { type: Number, select: false },
+  adminKeyId: { type: String, select: false },
   sessionHash: { type: String, select: false },
   sessionExpires: { type: Date, select: false },
   role: { type: String, enum: ["buyer", "seller", "admin"], default: "buyer" },

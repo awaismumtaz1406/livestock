@@ -29,7 +29,8 @@ export function reject(res, code, event) {
 
 export function guard(req, res, next) {
   res.set("Cache-Control", "no-store");
-  if ((req.headers.origin && req.headers.origin !== env.webOrigin) ||
+  const mustMatch = env.production && req.method === "POST";
+  if (((mustMatch || req.headers.origin !== undefined) && req.headers.origin !== env.webOrigin) ||
       req.headers["sec-fetch-site"] === "cross-site") {
     return reject(res, "ORIGIN_BLOCKED", "origin_rejected");
   }

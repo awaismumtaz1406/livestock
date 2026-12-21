@@ -97,6 +97,10 @@ export default function Account({ path, user }) {
         setActivate(true);
         return;
       }
+      if (admin && err.code === "INVALID_LOGIN") {
+        setError("Check your email, password and current authenticator code.");
+        return;
+      }
       if (err.code === "RATE_LIMITED") {
         setRetry(true);
         setCooldown(Math.min(900, Math.max(1, err.retryAfter || 60)));
@@ -155,6 +159,9 @@ export default function Account({ path, user }) {
         : <p>{path === "/seller" ? "Log in to register your farm or manage your listings." : "Welcome back. Enter your account details."}</p>}
       <label>Email address<input type="email" name="email" defaultValue={verified} autoComplete="username" required maxLength={254} /></label>
       <Password />
+      {admin && <label>Authenticator code
+        <input name="otp" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} />
+      </label>}
       {activate && <>
         <p className="confirmed">Replace your temporary password before opening the admin portal.</p>
         <label>New password<input name="newPassword" type="password" autoComplete="new-password"

@@ -20,8 +20,18 @@ Use a private preview and a separate database for testers. The current app recor
 | SMTP_USER | Brevo SMTP login |
 | SMTP_PASS | New private SMTP key |
 | SMTP_FROM | Verified sender address |
+| CLOUDINARY_CLOUD_NAME | Cloudinary account used for published images |
+| ADMIN_TOTP_KEYS | Secret JSON mapping each lowercase admin email to a unique authenticator seed |
 
 Keep secrets out of Git and client-side variables. The frontend calls relative /api/v1 paths. The API reuses connections, checks the database topology and initializes MongoDB indexes. Startup failures return HTTP 503. Check the deployment environment and function logs if that occurs.
+
+## Connected release requirements
+
+1. Rotate previously disclosed credentials at the providers. Use a separate database user for each environment with exactly one readWrite role on the named application database. Remove broad network access after configuring approved egress. The server checks the authenticated roles before binding Mongoose to a remote client.
+2. Set CLOUDINARY_CLOUD_NAME and test an upload URL from that cloud. Other tenants and remote fetch URLs are rejected. Existing photos outside this cloud need migration.
+3. Provision each administrator out of band. In a trusted secret manager create a different random 20-byte seed per account and encode it in 32 uppercase Base32 characters without padding. Register it in the administrator's authenticator with SHA-1, six digits and a 30-second period. Never reuse a seed across environments.
+4. Store ADMIN_TOTP_KEYS as a server-only secret in the deployment and the trusted grant-admin process. Its shape is a JSON object keyed by normalized email, with the corresponding Base32 string as each value. Avoid command arguments and logs. Grant access only after verifying the account and enrollment. A missing or duplicate key prevents login. Changing the key invalidates existing admin sessions once the new configuration is running. For lost devices, verify identity independently, revoke access and replace the seed before restoring privileges.
+5. Keep READ_ONLY_DEMO enabled on staging until these settings are ready. Verify connected mode on an isolated deployment with exact WEB_ORIGIN and secure cookies. Confirm that expired or previously used codes cannot start sessions, seller actions require approval, and no secret appears in client assets. Do not release to main automatically.
 
 ## Staging data
 

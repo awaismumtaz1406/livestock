@@ -9,7 +9,7 @@ import Inquiry from "../models/Inquiry.js";
 import Order from "../models/Order.js";
 
 const router = Router();
-const signedIn = [guard, cookieParser(), requireUser, limit(60, {}, "listings")];
+const signedIn = [guard, limit(60, {}, "listings"), cookieParser(), requireUser];
 router.get("/listings", guard, limit(600, {}, "browse"), cookieParser(), optionalUser, async (req, res) => {
   const result = await service.list(req.query);
   if (!req.user) {

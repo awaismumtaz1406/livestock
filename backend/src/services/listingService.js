@@ -26,6 +26,15 @@ function number(value, label, min = 1) {
 const sellerFields = "name sellerProfile.farmName sellerProfile.verificationStatus";
 const verified = { role: "seller", "sellerProfile.verificationStatus": "verified" };
 
+export function allowedPhoto(value, production = env.production, cloud = process.env.CLOUDINARY_CLOUD_NAME) {
+  if (typeof value !== "string" || value.length > 2048 || !URL.canParse(value)) return false;
+  const url = new URL(value);
+  const match = /^\/([A-Za-z0-9_-]+)\/image\/upload\/(.+)$/.exec(url.pathname);
+  return url.protocol === "https:" && url.host === "res.cloudinary.com" &&
+    !url.username && !url.password && Boolean(match) &&
+    (!production && !cloud || match[1] === cloud);
+}
+
 function present(item) {
   const { sellerId: seller, images } = item;
   return {
@@ -36,7 +45,8 @@ function present(item) {
       name: seller?.sellerProfile.farmName || seller?.name || "Unknown farm",
       verified: seller?.sellerProfile.verificationStatus === "verified",
     },
-    images: [...images].sort((a, b) => b.isPrimary - a.isPrimary).map((photo) => photo.secureUrl),
+    images: [...images].sort((a, b) => b.isPrimary - a.isPrimary).map((photo) => photo.secureUrl)
+      .filter(src => /^\/livestock\.png#[0-5]$/.test(src) || allowedPhoto(src)),
   };
 }
 
@@ -111,8 +121,7 @@ export async function create(data = {}, seller, metadata = {}) {
     check(typeof url === "string" && url.length <= 2048 && URL.canParse(url), "Provide HTTPS image URLs");
     const parsed = new URL(url);
     check(parsed.protocol === "https:" && !parsed.username && !parsed.password, "Use HTTPS photo links without credentials.");
-    check(parsed.host === "res.cloudinary.com" && /^\/[^/]+\/image\/upload\//.test(parsed.pathname),
-      "Use a Cloudinary image upload URL.");
+    check(allowedPhoto(url), "Use an image upload URL from the marketplace Cloudinary account.");
     return {
       secureUrl: parsed.href,
       publicId: photo.publicId == null ? undefined : field(photo.publicId, "public ID"),

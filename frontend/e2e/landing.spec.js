@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { randomBytes, createHash } from "node:crypto";
 import { hashPassword } from "../../backend/src/services/passwords.js";
+import { testCode } from "../../backend/test-support/otp.js";
 import User from "../../backend/src/models/User.js";
 import AxeBuilder from "@axe-core/playwright";
 test.beforeEach(async ({ page }) => {
@@ -85,6 +86,7 @@ test("post and reserve a listing", async ({ page }, info) => {
   await expect(page.getByRole("heading", { name: "Admin login" })).toBeVisible();
   await page.getByLabel("Email address").fill(name + "admin@example.org");
   await page.locator("#password").fill(temporary);
+  await page.getByLabel("Authenticator code").fill(testCode(name + "admin@example.org"));
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.getByLabel("New password", { exact: true }).fill(randomBytes(24).toString("hex"));
   await page.getByText("Set password and log in").click();

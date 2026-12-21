@@ -120,3 +120,10 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 
 - Added an explicit READ_ONLY_DEMO=1 setting for the Vercel staging project. It uses the bundled seven sample animals and supports search, filters, favorites and pagination.
 - Account creation, login, private details, administration and all writes remain disabled in this mode. No database or email credentials are required. See VERCEL_TESTING.md for the connected staging procedure.
+
+## Phase 15 - Security release checks, 21 December 2026
+
+- Added authenticator-app verification to admin sign-in and activation. Atomic time-step checks prevent replay. Existing sessions require the current key identifier.
+- Enforced TLS and a single database-scoped readWrite role before initializing remote Mongoose models. Enforced the configured Cloudinary account on connected deployments.
+- Added production origin enforcement for writes and earlier rate limits. The temporary replica test rejected a missing origin, rolled back a simulated failure and confirmed concurrent order replay.
+- Keep the staging catalog read-only. Credential rotation, Atlas network rules, administrator provisioning and a connected hosted acceptance run still require verification. See VERCEL_TESTING.md.
