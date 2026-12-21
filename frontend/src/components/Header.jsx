@@ -16,6 +16,8 @@ function Brand() {
 }
 
 export default function Header({ demo, user, count, saved, showSaved, reset }) {
+  const listing = new URLSearchParams(location.search).get("listing");
+  const destination = /^[a-f0-9]{24}$/.test(listing) ? "?listing=" + listing : "";
   return (
     <header id="top">
       <div className="wrap row">
@@ -29,11 +31,14 @@ export default function Header({ demo, user, count, saved, showSaved, reset }) {
         </nav>
         <button className="saved" aria-label={"Favorites " + count}
           aria-pressed={saved} onClick={showSaved}>
-          <Heart />{count || null}
+          <Heart aria-hidden="true" />{count > 0 && <span className="saved-count">{count}</span>}
         </button>
         {!demo && (user?.role === "admin" ? <a className="portal" href="/admin">Admin review</a>
           : <a className="portal" href="/seller"><Plus />{user?.role === "seller" ? "Seller center" : "Start selling"}</a>)}
-        <a className="account-link" href={user ? "/account" : "/login"}>
+        {!user && <a className="account-link signup-link" href={"/signup" + destination}
+          aria-current={path === "/signup" ? "page" : undefined}>Sign up</a>}
+        <a className="account-link" href={user ? "/account" : "/login" + destination}
+          aria-current={path === (user ? "/account" : "/login") ? "page" : undefined}>
           <UserRound aria-hidden="true" />{user ? "My account" : "Log in"}
         </a>
       </div>

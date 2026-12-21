@@ -209,7 +209,7 @@ export default function App() {
       }}
     />}
     <main>
-      {demo && !accountPages[path] && <p className="wrap notice">Read-only preview. Browse as a guest and save favorites on this device. Sign-in is paused.</p>}
+      {demo && !accountPages[path] && <p className="wrap notice">Read-only preview. Browse as a guest and save favorites on this device. Login and signup are paused.</p>}
       {(offline || sessionError) && <div role="alert" className="wrap notice">
         {offline ? "You’re offline. Reconnect to see current information." : sessionError}
         <button onClick={() => location.reload()}>Reload page</button>
@@ -231,10 +231,10 @@ export default function App() {
         : path === "/how-it-works" ? <Guide sell={sell} />
         : path === "/help" ? <Help />
         : accountPages[path] && user === undefined && !sessionError ? <p className="wrap notice" role="status">Checking account access...</p>
-        : demo && path === "/login" ? <section className="wrap inside preview-login">
+        : demo && ["/login", "/signup"].includes(path) ? <section className="wrap inside preview-login">
           <div className="eyebrow">Read-only preview</div>
-          <h1>Log in</h1>
-          <p>Sign-in is unavailable in this preview. You can still browse livestock and save favorites on this device.</p>
+          <h1>{accountPages[path]}</h1>
+          <p>{path === "/signup" ? "Signup" : "Sign-in"} is unavailable in this preview. You can still browse livestock and save favorites on this device.</p>
           <a className="solid action" href="/#explore">Continue as guest</a>
         </section>
         : demo && accountPages[path] ? <section className="wrap inside">

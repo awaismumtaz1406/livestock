@@ -29,7 +29,7 @@ test("signup, verify, log in, reload private profile and log out", async ({ page
   await page.goto("/");
   await page.getByRole("button", { name: "Log in to see details" }).first().click();
   await expect(page).toHaveURL(/\/login\?listing=[a-f0-9]{24}$/);
-  await page.getByRole("link", { name: "Sign up" }).click();
+  await page.locator("header").getByRole("link", { name: "Sign up" }).click();
   await expect(page).toHaveURL(/\/signup\?listing=[a-f0-9]{24}$/);
   await page.getByLabel("Email address").fill(email);
   await layout();
@@ -100,25 +100,42 @@ test("temporary session refresh failure retains guest login input", async ({ pag
   await expect(email).toHaveValue("guest@example.org");
 });
 
-test("Log in is a labeled first-row action on phones, tablets and desktops", async ({ page }) => {
+test("Sign up and Log in are labeled first-row actions on phones, tablets and desktops", async ({ page }) => {
+  const signup = page.locator("header").getByRole("link", { name: "Sign up", exact: true });
   const login = page.locator("header").getByRole("link", { name: "Log in", exact: true });
-  for (const width of [320, 360, 390, 540, 768, 981, 1100, 1440]) {
+  for (const width of [320, 350, 351, 360, 390, 540, 541, 600, 601, 768, 981, 1100, 1440]) {
     await page.setViewportSize({ width, height: 760 });
     await page.goto("/");
     await expect(page.locator("article").first()).toBeVisible();
     await expect(login).toBeInViewport({ ratio: 1 });
     expect(await login.innerText()).toBe("Log in");
+    await expect(signup).toBeInViewport({ ratio: 1 });
+    expect(await signup.innerText()).toBe("Sign up");
+    const signupBox = await signup.boundingBox();
     const box = await login.boundingBox();
+    expect(signupBox.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(signupBox.y - box.y)).toBeLessThan(2);
+    expect(signupBox.x + signupBox.width).toBeLessThan(box.x);
     expect(box.y, String(width)).toBeLessThan(40);
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x + box.width).toBeGreaterThan(width * 0.85);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.setViewportSize({ width: 360, height: 740 });
-  await login.click();
+  await signup.focus();
+  await page.keyboard.press("Tab");
+  await expect(login).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByLabel("Email address")).toBeInViewport();
   await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeInViewport();
+  await signup.click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.getByLabel("Email address")).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Send verification link" })).toBeInViewport();
+  await expect(signup).toHaveAttribute("aria-current", "page");
+  await page.locator("main").getByRole("link", { name: "Log in" }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
 });
 
 test("mobile preview explains login and offers a route back to the catalog", async ({ page }) => {
@@ -132,6 +149,9 @@ test("mobile preview explains login and offers a route back to the catalog", asy
   await login.click();
   await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
   await expect(page.locator("form")).toHaveCount(0);
+  await page.locator("header").getByRole("link", { name: "Sign up" }).click();
+  await expect(page.getByRole("heading", { name: "Sign up" })).toBeVisible();
+  await expect(page.locator("input")).toHaveCount(0);
   await page.getByRole("link", { name: "Continue as guest" }).click();
   await expect(page.locator("article").first()).toBeVisible();
 });

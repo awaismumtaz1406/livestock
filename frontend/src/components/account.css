@@ -11,6 +11,26 @@ header .account-link {
   white-space: nowrap;
 }
 header .account-link:hover { background: #21583e; }
+header .signup-link {
+  background: white;
+  color: #0f2e22;
+  border: 1px solid #638370;
+}
+header .signup-link:hover { background: #eef6ef; }
+header .saved { position: relative; }
+header .saved-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: #0f2e22;
+  color: white;
+  font-size: 11px;
+  line-height: 18px;
+  padding-inline: 4px;
+  min-width: 18px;
+  justify-content: center;
+  border-radius: 12px;
+}
 header .portal:hover { text-decoration: underline; }
 header .saved { min-width: 44px; min-height: 44px; }
 .account a:hover { color: #246c47; }
@@ -38,7 +58,7 @@ header .saved { min-width: 44px; min-height: 44px; }
 .account label, .password-field { display: grid; gap: 6px; font-weight: 600; }
 .account input, .account select, .account button { min-height: 48px; }
 .account input { font-weight: 400; }
-.account a { text-decoration: underline; text-underline-offset: 4px; font-weight: 600; justify-self: start; }
+.account a { min-height: 44px; text-decoration: underline; text-underline-offset: 4px; font-weight: 600; justify-self: start; }
 .account .confirmed { padding: 12px; background: #edf6ee; color: #145134; border-radius: 10px; }
 .password-field { position: relative; }
 .password-field input { padding-right: 50px; }
@@ -60,9 +80,14 @@ header .saved { min-width: 44px; min-height: 44px; }
   header .account-link { margin-left: 6px; padding-inline: 15px; }
   .account .account-photo { display: none; }
 }
-@media (max-width: 360px) {
-  header .account-link { padding-inline: 12px; }
+@media (max-width: 480px) {
+  header .account-link { padding-inline: 11px; font-size: 14px; }
   header .account-link svg { display: none; }
+}
+@media (max-width: 350px) {
+  header .row.wrap { width: 95%; }
+  header .row .brand { font-size: 17px; }
+  header .account-link { padding-inline: 9px; margin-left: 4px; }
 }
 @media (max-width: 420px) {
   header .brand svg, header .solid svg { display: none; }

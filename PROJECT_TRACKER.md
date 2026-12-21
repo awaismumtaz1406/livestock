@@ -133,3 +133,8 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - The top-right Log in button keeps a visible text label and a minimum 44px tap target. On narrow screens the account form appears before any decorative image. Selling remains available from the footer and account workspace.
 - Connected guest listing cards lead to login and carry the selected listing through the signup link. The read-only preview explains that access is paused and provides a Continue as guest action. It collects no credentials.
 - Checked the top row at 320, 360, 390, 540, 768, 981, 1100 and 1440 pixels. Both linters, build, 16 backend tests and 34 Playwright checks passed.
+
+## Phase 17 - Login and signup accessibility
+
+- Added a first-row Sign up link next to Log in, with visible text and 44px minimum tap heights. Switching between routes keeps a valid listing selection. The preview shows a separate heading and guest option on each account route without requesting credentials.
+- Verified header layout across 19 widths with 100 saved favorites and checked login and signup with axe at 320px. Keyboard tests cover focus order and Enter activation.
