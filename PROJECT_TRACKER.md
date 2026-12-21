@@ -127,3 +127,9 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - Enforced TLS and a single database-scoped readWrite role before initializing remote Mongoose models. Enforced the configured Cloudinary account on connected deployments.
 - Added production origin enforcement for writes and earlier rate limits. The temporary replica test rejected a missing origin, rolled back a simulated failure and confirmed concurrent order replay.
 - Keep the staging catalog read-only. Credential rotation, Atlas network rules, administrator provisioning and a connected hosted acceptance run still require verification. See VERCEL_TESTING.md.
+
+## Phase 16 - Mobile login discovery
+
+- The top-right Log in button keeps a visible text label and a minimum 44px tap target. On narrow screens the account form appears before any decorative image. Selling remains available from the footer and account workspace.
+- Connected guest listing cards lead to login and carry the selected listing through the signup link. The read-only preview explains that access is paused and provides a Continue as guest action. It collects no credentials.
+- Checked the top row at 320, 360, 390, 540, 768, 981, 1100 and 1440 pixels. Both linters, build, 16 backend tests and 34 Playwright checks passed.

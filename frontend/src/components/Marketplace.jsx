@@ -139,7 +139,7 @@ export default function Marketplace({
               <Summary item={i} preview={!signedIn} />
               {demo ? <a className="book" href="/how-it-works">Buying guide <ArrowUpRight /></a> :
               <button className="book" onClick={() => open(i)}>
-                {!signedIn ? "Sign up to see details" : i.status !== "available" ? "View details" : "Details & reservation"} <ArrowUpRight />
+                {!signedIn ? "Log in to see details" : i.status !== "available" ? "View details" : "Details & reservation"} <ArrowUpRight />
               </button>}
             </div>
           </article>

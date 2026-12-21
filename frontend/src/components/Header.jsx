@@ -31,13 +31,11 @@ export default function Header({ demo, user, count, saved, showSaved, reset }) {
           aria-pressed={saved} onClick={showSaved}>
           <Heart />{count || null}
         </button>
-        {demo ? <a className="solid portal" href="/how-it-works">Buying guide</a> : <>
-        <a className="account-link" href={user ? "/account" : "/login"} aria-label={user ? "My account" : "Log in"}>
-          <UserRound /><span>{user ? "My account" : "Log in"}</span>
+        {!demo && (user?.role === "admin" ? <a className="portal" href="/admin">Admin review</a>
+          : <a className="portal" href="/seller"><Plus />{user?.role === "seller" ? "Seller center" : "Start selling"}</a>)}
+        <a className="account-link" href={user ? "/account" : "/login"}>
+          <UserRound aria-hidden="true" />{user ? "My account" : "Log in"}
         </a>
-        {user?.role === "admin" ? <a className="solid portal" href="/admin">Admin review</a>
-          : <a className="solid portal" href="/seller"><Plus />{user?.role === "seller" ? "Seller center" : "Start selling"}</a>}
-        </>}
       </div>
     </header>
   );

@@ -70,6 +70,9 @@ footer .copyright { color: #cad9d0; }
   header .portal { font-size: 13px; padding: 10px 12px; }
   header .saved { padding: 7px; }
 }
+@media (max-width: 540px) {
+  header .portal { display: none; }
+}
 @media (max-width: 420px) {
   header .portal svg, header .brand svg { display: none; }
   header .portal { padding-inline: 9px; }
