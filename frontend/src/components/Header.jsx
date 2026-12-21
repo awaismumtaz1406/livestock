@@ -22,7 +22,7 @@ export default function Header({ demo, user, count, saved, showSaved, reset }) {
     <header id="top">
       <div className="wrap row">
         <Brand />
-        <nav aria-label="Main">
+        {user && <><nav aria-label="Main">
           {Object.entries(pages).map(([url, label]) => (
             <a key={url} href={url === "/" ? explore : url}
               onClick={url === "/" && path === "/" ? reset : undefined}
@@ -35,6 +35,7 @@ export default function Header({ demo, user, count, saved, showSaved, reset }) {
         </button>
         {!demo && (user?.role === "admin" ? <a className="portal" href="/admin">Admin review</a>
           : <a className="portal" href="/seller"><Plus />{user?.role === "seller" ? "Seller center" : "Start selling"}</a>)}
+        </>}
         {!user && <a className="account-link signup-link" href={"/signup" + destination}
           aria-current={path === "/signup" ? "page" : undefined}>Sign up</a>}
         <a className="account-link" href={user ? "/account" : "/login" + destination}

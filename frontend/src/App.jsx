@@ -70,10 +70,10 @@ export default function App() {
     } catch { return []; }
   });
   const identity = user?.id;
-  const canBrowse = user !== undefined || Boolean(sessionError);
+  const canBrowse = Boolean(user);
   const publicPage = Boolean(pages[path]);
   const filtered = Object.keys(defaults).some(key => key !== "page" && filters[key] !== defaults[key]);
-  const indexable = !demo && publicPage && !(home && (filtered || modal));
+  const indexable = canBrowse && publicPage && !(home && (filtered || modal));
   const canonical = new URL(publicPage ? path : "/", location.origin);
   const params = new URLSearchParams(location.search);
   const page = home ? filters.page : pageNumber(params.get("page"));
@@ -182,7 +182,9 @@ export default function App() {
         receive(result);
         report("");
       } catch (error) {
-        if (!controller.signal.aborted) report(error.message);
+        if (controller.signal.aborted) return;
+        if (error.status === 401) setUser(null);
+        else report(error.message);
       }
     }, 150);
     return () => { clearTimeout(timer); controller.abort(); };
@@ -209,15 +211,21 @@ export default function App() {
       }}
     />}
     <main>
-      {demo && !accountPages[path] && <p className="wrap notice">Read-only preview. Browse as a guest and save favorites on this device. Login and signup are paused.</p>}
       {(offline || sessionError) && <div role="alert" className="wrap notice">
         {offline ? "You’re offline. Reconnect to see current information." : sessionError}
         <button onClick={() => location.reload()}>Reload page</button>
       </div>}
       {warning && <p className="wrap notice" role="status">{warning}</p>}
-      {sessionError && user !== null && !publicPage && !["/signup", "/verify-email"].includes(path) ? null : home ? <>
+      {user === undefined ? !sessionError && <p className="wrap notice" role="status">Checking account access...</p>
+        : demo ? <section className="wrap inside preview-login">
+          <div className="eyebrow">Staging site</div>
+          <h1>{path === "/signup" ? "Sign up" : "Log in"}</h1>
+          <p role="status">Log in and sign up are temporarily unavailable. The marketplace requires an account. Please try again later.</p>
+          <button className="solid action" onClick={() => location.reload()}>Check again</button>
+        </section>
+        : !user ? <Account path={accountPages[path] ? path : "/login"} user={user} />
+        : home ? <>
         <Hero {...{ filters, change, data, reset }} />
-        {!demo && modal && user === null && <p className="wrap notice">Please <a href={"/login?listing=" + modal}>log in</a> to view this listing.</p>}
         <Marketplace demo={demo} signedIn={!!user} pagination={data.pagination}
           {...{ filters, change, saved, toggle, reset, message, refresh }}
           open={item => {
@@ -230,23 +238,11 @@ export default function App() {
       </> : path === "/breeds" ? <Breeds />
         : path === "/how-it-works" ? <Guide sell={sell} />
         : path === "/help" ? <Help />
-        : accountPages[path] && user === undefined && !sessionError ? <p className="wrap notice" role="status">Checking account access...</p>
-        : demo && ["/login", "/signup"].includes(path) ? <section className="wrap inside preview-login">
-          <div className="eyebrow">Read-only preview</div>
-          <h1>{accountPages[path]}</h1>
-          <p>{path === "/signup" ? "Signup" : "Sign-in"} is unavailable in this preview. You can still browse livestock and save favorites on this device.</p>
-          <a className="solid action" href="/#explore">Continue as guest</a>
-        </section>
-        : demo && accountPages[path] ? <section className="wrap inside">
-          <h1>Browse the marketplace</h1>
-          <p>Accounts, seller applications and reservations are unavailable in this preview.</p>
-          <a href="/#explore" className="solid action">Explore livestock</a>
-        </section>
         : user && accountPages[path] && path !== "/verify-email"
           ? <Workspace key={user.id} path={["/login", "/signup"].includes(path) ? "/account" : path} {...{ user, sell }} />
         : accountPages[path] ? <Account path={path} user={user} /> : <Missing />}
     </main>
-    {!admin && <Footer user={user} reset={reset} categories={data.categories} />}
+    {user && !admin && <Footer user={user} reset={reset} categories={data.categories} />}
     {modal && user && (modal !== "sell" || user.sellerProfile?.verificationStatus === "verified") && <Dialog key={user.id + modal} {...{ modal, data, user, refresh, close }} posted={() => location.reload()} />}
   </>;
 }

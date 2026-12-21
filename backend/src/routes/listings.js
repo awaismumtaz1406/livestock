@@ -2,7 +2,7 @@
 import * as service from "../services/listingService.js";
 import cookieParser from "cookie-parser";
 import { guard, limit } from "../middleware/authGuard.js";
-import { optionalUser, requireUser } from "../middleware/session.js";
+import { requireUser } from "../middleware/session.js";
 import { operationFor, once } from "../services/idempotency.js";
 import AnimalListing from "../models/AnimalListing.js";
 import Inquiry from "../models/Inquiry.js";
@@ -10,13 +10,8 @@ import Order from "../models/Order.js";
 
 const router = Router();
 const signedIn = [guard, limit(60, {}, "listings"), cookieParser(), requireUser];
-router.get("/listings", guard, limit(600, {}, "browse"), cookieParser(), optionalUser, async (req, res) => {
-  const result = await service.list(req.query);
-  if (!req.user) {
-    result.items = result.items.map(({ id, title, category, city, price, status, images }) =>
-      ({ id, title, category, city, price, status, images: images.slice(0, 1) }));
-  }
-  res.json(result);
+router.get("/listings", guard, limit(600, {}, "browse"), cookieParser(), requireUser, async (req, res) => {
+  res.json(await service.list(req.query));
 });
 router.get("/listings/:id", signedIn, async (req, res) =>
   res.json(await service.find(req.params.id)),

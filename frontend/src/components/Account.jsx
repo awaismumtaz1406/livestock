@@ -90,7 +90,8 @@ export default function Account({ path, user }) {
         setVerified(result.email);
       } else {
         await api.auth(admin ? (activate ? "admin/activate" : "admin/login") : "login", values);
-        location.replace(["/seller", "/admin"].includes(path) ? path : backToListing ? "/" + backToListing : "/account");
+        location.replace(["/seller", "/admin"].includes(path) ? path : backToListing ? "/" + backToListing :
+          location.pathname === "/" ? location.href : "/account");
       }
     } catch (err) {
       if (err.code === "CHANGE_REQUIRED") {

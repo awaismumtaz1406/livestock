@@ -26,9 +26,9 @@ test("signup, verify, log in, reload private profile and log out", async ({ page
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(violations.map(v => v.id)).toEqual([]);
   }
-  await page.goto("/");
-  await page.getByRole("button", { name: "Log in to see details" }).first().click();
-  await expect(page).toHaveURL(/\/login\?listing=[a-f0-9]{24}$/);
+  await page.goto("/?listing=012345678901234567890123");
+  await expect(heading("Log in")).toBeVisible();
+  await expect(page.locator("article")).toHaveCount(0);
   await page.locator("header").getByRole("link", { name: "Sign up" }).click();
   await expect(page).toHaveURL(/\/signup\?listing=[a-f0-9]{24}$/);
   await page.getByLabel("Email address").fill(email);
@@ -106,7 +106,7 @@ test("Sign up and Log in are labeled first-row actions on phones, tablets and de
   for (const width of [320, 350, 351, 360, 390, 540, 541, 600, 601, 768, 981, 1100, 1440]) {
     await page.setViewportSize({ width, height: 760 });
     await page.goto("/");
-    await expect(page.locator("article").first()).toBeVisible();
+    await expect(page.getByLabel("Email address")).toBeVisible();
     await expect(login).toBeInViewport({ ratio: 1 });
     expect(await login.innerText()).toBe("Log in");
     await expect(signup).toBeInViewport({ ratio: 1 });
@@ -138,11 +138,11 @@ test("Sign up and Log in are labeled first-row actions on phones, tablets and de
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
 });
 
-test("mobile preview explains login and offers a route back to the catalog", async ({ page }) => {
+test("mobile preview explains login and blocks guest access", async ({ page }) => {
   await page.route("**/auth/me", route => route.fulfill({ json: { user: null, demo: true } }));
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
-  await expect(page.getByText(/Read-only preview/)).toBeVisible();
+  await expect(page.getByText(/temporarily unavailable/)).toBeVisible();
   const login = page.locator("header").getByRole("link", { name: "Log in", exact: true });
   await expect(login).toBeInViewport({ ratio: 1 });
   expect(await login.innerText()).toBe("Log in");
@@ -152,6 +152,17 @@ test("mobile preview explains login and offers a route back to the catalog", asy
   await page.locator("header").getByRole("link", { name: "Sign up" }).click();
   await expect(page.getByRole("heading", { name: "Sign up" })).toBeVisible();
   await expect(page.locator("input")).toHaveCount(0);
-  await page.getByRole("link", { name: "Continue as guest" }).click();
-  await expect(page.locator("article").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue as guest" })).toHaveCount(0);
+  await expect(page.locator("article")).toHaveCount(0);
+});
+
+test("signed-out deep links never request marketplace data", async ({ page }) => {
+  const requests = [];
+  page.on("request", req => { if (req.url().includes("/api/v1/listings")) requests.push(req.url()); });
+  for (const path of ["/", "/breeds", "/help", "/?saved=1#explore"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+    await expect(page.locator("article, nav")).toHaveCount(0);
+  }
+  expect(requests).toEqual([]);
 });

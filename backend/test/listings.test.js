@@ -79,9 +79,8 @@ test("marketplace lifecycle and validation", async (t) => {
   const saved = await call("listings?ids=" + page.items[0].id);
   assert.equal(saved.pagination.total, 1);
   assert.equal(saved.items[0].id, page.items[0].id);
-  const preview = (await call("listings", 200, undefined, null)).items[0];
-  assert.equal(preview.seller, undefined);
-  assert.equal(preview.weightKg, undefined);
+  await call("listings", 401, undefined, null);
+  const preview = (await call("listings")).items[0];
   await call("listings/" + preview.id, 401, undefined, null);
   await call("listings/" + preview.id, 401, undefined, admin);
   assert.ok((await call("listings/" + preview.id)).seller);

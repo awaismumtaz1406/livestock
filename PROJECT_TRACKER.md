@@ -138,3 +138,9 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 
 - Added a first-row Sign up link next to Log in, with visible text and 44px minimum tap heights. Switching between routes keeps a valid listing selection. The preview shows a separate heading and guest option on each account route without requesting credentials.
 - Verified header layout across 19 widths with 100 saved favorites and checked login and signup with axe at 320px. Keyboard tests cover focus order and Enter activation.
+
+## 2026-12-21 Account access before browsing
+
+- The connected homepage opens with Log in and Sign up. Listings require a user session in Express. Signed-out deep links and session outages do not expose the marketplace.
+- READ_ONLY_DEMO=1 now displays a service notice and blocks guest listings. Keep it enabled until the staging project has a restricted Atlas user and rotated SMTP settings. Then disable demo mode, redeploy and verify real email delivery and login.
+- Local lint and frontend build passed. All 16 backend tests and 36 desktop/mobile Playwright tests passed with isolated MongoDB and local verification mail.

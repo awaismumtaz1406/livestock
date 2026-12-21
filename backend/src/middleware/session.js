@@ -27,12 +27,6 @@ async function currentUser(req, admin = false) {
   return user?.adminKeyId && user.adminKeyId === adminKeyId(user.email) ? user : null;
 }
 
-export async function optionalUser(req, res, next) {
-  res.set("Cache-Control", "no-store");
-  req.user = await currentUser(req);
-  next();
-}
-
 export async function requireUser(req, res, next) {
   res.set("Cache-Control", "no-store");
   req.user = await currentUser(req);

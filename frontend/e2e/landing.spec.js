@@ -5,6 +5,20 @@ import { testCode } from "../../backend/test-support/otp.js";
 import User from "../../backend/src/models/User.js";
 import AxeBuilder from "@axe-core/playwright";
 test.beforeEach(async ({ page }) => {
+  const database = process.env.E2E_DATABASE;
+  if (!/^e2e_[a-f0-9-]{36}$/.test(database)) throw new Error("Test database required");
+  const value = randomBytes(32).toString("hex");
+  await User.db.openUri("mongodb://127.0.0.1:27017/" + database);
+  try {
+    await User.create({
+      email: value.slice(0, 20) + "@example.org", role: "buyer", name: "Test buyer",
+      emailVerifiedAt: new Date(), sessionHash: createHash("sha256").update(value).digest("hex"),
+      sessionExpires: new Date(Date.now() + 600000),
+    });
+  } finally {
+    await User.db.close();
+  }
+  await page.context().addCookies([{ name: "airtel_session", value, url: "http://127.0.0.1:4173", httpOnly: true }]);
   await page.goto("/");
   await expect(page.locator("article")).toHaveCount(6);
 });
@@ -174,7 +188,7 @@ test("directory, guides, help and footer navigation", async ({ page }) => {
   await page.getByText("For sellers").click();
   await page.getByRole("main").getByText("List an animal").click();
   await expect(page).toHaveURL(/\/seller$/);
-  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Seller center" })).toBeVisible();
   await nav.getByText("Help").click();
   await checkPage();
   await page.getByLabel("Search questions").fill("zzzzz");
@@ -237,6 +251,7 @@ test("favorite from page two, empty list and direct directory pages", async ({ p
 
 test("session outage offers recovery without claiming invalid credentials", async ({ page }) => {
   await page.route("**/auth/me", route => route.fulfill({ status: 503, body: "Unavailable" }));
+  await page.context().clearCookies();
   await page.goto("/account");
   await expect(page.getByRole("alert")).toContainText("Service unavailable");
   await page.unroute("**/auth/me");
@@ -260,10 +275,13 @@ test("public navigation, private indexing and narrow screen layout", async ({ pa
   expect(errors).toEqual([]);
 });
 
-test("public browsing survives a session outage and invalid prices", async ({ page }) => {
+test("marketplace waits for recovery from a session outage and invalid prices", async ({ page }) => {
   await page.route("**/auth/me", route => route.fulfill({ status: 503, body: "Unavailable" }));
   await page.goto("/?minPrice=90000&maxPrice=80000");
   await expect(page.getByRole("alert")).toContainText("Service unavailable");
+  await expect(page.locator("article")).toHaveCount(0);
+  await page.unroute("**/auth/me");
+  await page.reload();
   await page.getByRole("button", { name: "Clear prices" }).click();
   await expect(page.locator("article")).toHaveCount(6);
   await page.getByLabel("Minimum PKR price").fill("0.5");
@@ -281,20 +299,16 @@ test("empty staging marketplace links to farm registration", async ({ page }) =>
   await expect(page.getByText("No livestock listed yet")).toBeVisible();
   await page.getByRole("link", { name: "Register your farm", exact: true }).click();
   await expect(page).toHaveURL(/\/seller$/);
-  await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Seller center" })).toBeVisible();
 });
 
 test("read-only preview keeps account forms and reservation actions unavailable", async ({ page }) => {
   await page.route("**/auth/**/me", route => route.fulfill({ json: { user: null, demo: true } }));
   await page.route("**/auth/me", route => route.fulfill({ json: { user: null, demo: true } }));
   await page.goto("/");
-  await expect(page.getByText(/Read-only preview/)).toBeVisible();
-  await page.getByRole("button", { name: "Goat", exact: true }).click();
-  await expect(page.locator("article")).toHaveCount(2);
-  await expect(page.locator("article .book").first()).toHaveText("Buying guide");
-  for (const path of ["/signup", "/login", "/admin", "/seller"]) {
+  for (const path of ["/", "/signup", "/login", "/admin", "/seller"]) {
     await page.goto(path);
-    await expect(page.getByText(/unavailable in this preview/)).toBeVisible();
-    await expect(page.locator("form")).toHaveCount(0);
+    await expect(page.getByText(/temporarily unavailable/)).toBeVisible();
+    await expect(page.locator("form, article")).toHaveCount(0);
   }
 });
