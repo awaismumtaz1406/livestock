@@ -144,3 +144,12 @@ Built-in imagegen prompts for the demo. These images do not document real animal
 - The connected homepage opens with Log in and Sign up. Listings require a user session in Express. Signed-out deep links and session outages do not expose the marketplace.
 - READ_ONLY_DEMO=1 now displays a service notice and blocks guest listings. Keep it enabled until the staging project has a restricted Atlas user and rotated SMTP settings. Then disable demo mode, redeploy and verify real email delivery and login.
 - Local lint and frontend build passed. All 16 backend tests and 36 desktop/mobile Playwright tests passed with isolated MongoDB and local verification mail.
+
+## 2026-12-27 Staging startup and login
+
+The staging Production alias returned demo=true. The stored READ_ONLY_DEMO value was 1. Changing it to 0 and redeploying the previous build exposed a separate startup 503. Check the latest deployment after every environment change.
+
+- api/index.mjs handles explicit demo mode before startup. backend/src/demo.js returns demo=true and blocks writes. The normal handler initializes mail settings, MongoDB, topology and indexes before dispatch. Initialization errors return 503 with an allowlisted code. The Express errorHandler also masks unexpected server errors. Auth errors use authGuard instead.
+- GET /api/v1/health/db checks a live ping after startup. On startup failure connected=false means readiness was not established. CONFIG_* may precede any database attempt. DB_AUTH indicates authentication failure. DB_ROLE requires checking access and the exact database name. DB_NETWORK indicates a DNS, connection or server selection failure. DB_INDEX means model initialization failed.
+- GET /api/v1/auth/me returns 401 SESSION_REQUIRED for an anonymous visitor. App.jsx then shows Account.jsx. A 503 should display a retryable service notice. No JWT signing key is needed. Production uses a secure host-only session cookie and requires an exact WEB_ORIGIN match for POST.
+- Production environment settings belong to the stable staging domain. Use isolated settings and the correct origin for a separate preview. Never copy secrets to frontend variables. Rotate provider credentials through the providers and redeploy after updating Vercel.

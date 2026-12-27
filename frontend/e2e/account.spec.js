@@ -166,3 +166,19 @@ test("signed-out deep links never request marketplace data", async ({ page }) =>
   }
   expect(requests).toEqual([]);
 });
+
+test("login distinguishes startup errors and retries without showing private pages", async ({ page }) => {
+  let code;
+  await page.route("**/auth/me", route => route.fulfill(code
+    ? { status: 503, json: { code } } : { status: 401, json: { code: "SESSION_REQUIRED" } }));
+  for (const [failure, message] of [["DB_NETWORK", "database is unavailable"],
+    ["CONFIG_SMTP", "setup is incomplete"], ["AUTH_UNAVAILABLE", "account service is unavailable"]]) {
+    code = failure;
+    await page.goto("/login");
+    await expect(page.getByRole("alert")).toContainText(message);
+    await expect(page.locator("form, article")).toHaveCount(0);
+  }
+  code = null;
+  await page.getByRole("button", { name: "Reload page" }).click();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+});

@@ -94,11 +94,13 @@ export default function App() {
         sessionFailed("");
       } catch (error) {
         if (current !== revision) return;
-        if (![401, 403].includes(error.status)) {
+        if (error.status !== 401 && !(admin && error.status === 403 && !error.code)) {
+          setDemo(false);
           setUser(previous => previous === null ? null : undefined);
           sessionFailed(error.message);
           return;
         }
+        setDemo(false);
         setUser(null);
         sessionFailed("");
       }
@@ -220,7 +222,7 @@ export default function App() {
         : demo ? <section className="wrap inside preview-login">
           <div className="eyebrow">Staging site</div>
           <h1>{path === "/signup" ? "Sign up" : "Log in"}</h1>
-          <p role="status">Log in and sign up are temporarily unavailable. The marketplace requires an account. Please try again later.</p>
+          <p role="status">This site is in preview mode. Log in and sign up are temporarily unavailable.</p>
           <button className="solid action" onClick={() => location.reload()}>Check again</button>
         </section>
         : !user ? <Account path={accountPages[path] ? path : "/login"} user={user} />

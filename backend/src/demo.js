@@ -8,7 +8,7 @@ demo.use((_req, res, next) => {
   next();
 });
 demo.get("/api/v1/health", (_req, res) => res.json({ status: "ok", demo: true }));
-demo.get("/api/v1/health/db", (_req, res) => res.status(503).json({ connected: false, demo: true }));
+demo.get("/api/v1/health/db", (_req, res) => res.status(503).json({ connected: false, demo: true, code: "READ_ONLY" }));
 demo.get(["/api/v1/auth/me", "/api/v1/auth/admin/me"], (_req, res) => res.json({ user: null, demo: true }));
 demo.use((_req, res) => res.status(403).json({ code: "READ_ONLY", message: "This preview is read-only." }));
 export default demo;

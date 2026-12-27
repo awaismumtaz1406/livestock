@@ -9,11 +9,11 @@ export const verificationMinutes = 30;
 
 export function smtpSettings(config = process.env) {
   const host = config.SMTP_HOST?.trim() || "smtp-relay.brevo.com";
-  const port = Number(config.SMTP_PORT || 587);
+  const port = Number(String(config.SMTP_PORT ?? "").trim() || 587);
   const flag = config.SMTP_SECURE?.trim().toLowerCase() || String(port === 465);
   const secure = flag === "true";
   const from = (config.SMTP_FROM || config.MAIL_FROM || "").trim();
-  const auth = { user: config.SMTP_USER?.trim(), pass: config.SMTP_PASS };
+  const auth = { user: config.SMTP_USER?.trim(), pass: config.SMTP_PASS?.trim() };
   if (!Number.isInteger(port) || port < 1 || port > 65535 ||
       !["true", "false"].includes(flag) || (port === 587 && secure) ||
       (port === 465 && !secure) || !auth.user || !auth.pass ||

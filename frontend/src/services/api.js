@@ -25,6 +25,13 @@ async function mutation(path, data, owner) {
   }
 }
 
+function unavailable(code) {
+  if (code?.startsWith("CONFIG_")) return "Account setup is incomplete. Please contact the site owner.";
+  if (code === "DB_AUTH" || code === "DB_ROLE") return "The server cannot access the database. Please contact the site owner.";
+  if (code?.startsWith("DB_")) return "The database is unavailable. Please try again.";
+  if (code === "AUTH_UNAVAILABLE") return "The account service is unavailable. Please try again.";
+}
+
 async function request(path, body, signal, key) {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -48,7 +55,7 @@ async function request(path, body, signal, key) {
       const retryAfter = Number(res.headers.get("Retry-After"));
       const message = res.status === 429 && retryAfter
         ? "Too many requests. Try again in " + retryAfter + " seconds."
-        : data?.message || "Service unavailable. Please try again.";
+        : (res.status === 503 && unavailable(data?.code)) || data?.message || "Service unavailable. Please try again.";
       throw Object.assign(new Error(message), { status: res.status, code: data?.code, retryAfter });
     }
     return data;

@@ -3,27 +3,36 @@ import { connectDB, databaseReady } from "./db.js";
 import { env } from "./env.js";
 import { smtpSettings } from "../services/mail.js";
 
+import { failure } from "./diagnostics.js";
+
 let startup;
+let ready = false;
 async function prepare() {
   if (env.production) {
-    if (!env.webOrigin.startsWith("https://") || new URL(env.webOrigin).origin !== env.webOrigin) {
-      throw new Error("Set WEB_ORIGIN to the HTTPS site origin without a trailing slash.");
+    if (!env.webOrigin.startsWith("https:") || URL.parse(env.webOrigin)?.origin !== env.webOrigin) {
+      throw failure("CONFIG_ORIGIN");
     }
-    smtpSettings();
+    try { smtpSettings(); } catch { throw failure("CONFIG_SMTP"); }
   }
   await connectDB();
   if (env.production) {
     const hello = await mongoose.connection.db.command({ hello: 1 });
     if (!hello.setName && hello.msg !== "isdbgrid") {
-      throw new Error("Reservations require a MongoDB replica set or sharded cluster.");
+      throw failure("DB_TOPOLOGY");
     }
   }
-  await Promise.all(Object.values(mongoose.models).map(model => model.init()));
+  try {
+    await Promise.all(Object.values(mongoose.models).map(model => model.init()));
+  } catch {
+    throw failure("DB_INDEX");
+  }
+  ready = true;
 }
 
 export function initialize() {
-  if (!startup || (!databaseReady() && mongoose.connection.readyState === 0)) {
-    startup = prepare().catch(error => { startup = undefined; throw error; });
-  }
+  if (startup) return startup;
+  if (ready && databaseReady()) return Promise.resolve();
+  ready = false;
+  startup = prepare().finally(() => { startup = undefined; });
   return startup;
 }

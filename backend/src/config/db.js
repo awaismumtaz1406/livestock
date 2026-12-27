@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import dns from "node:dns";
 import { env } from "./env.js";
 
+import { category, failure } from "./diagnostics.js";
+
 let connecting;
 
 const loopback = uri => /^mongodb:\/\/127\.0\.0\.1:\d+\//.test(uri);
@@ -15,7 +17,7 @@ export function connectionOptions(uri) {
       const key = name.toLowerCase();
       if ((["tls", "ssl"].includes(key) && value !== "true") ||
           ["tlsinsecure", "tlsallowinvalidcertificates", "tlsallowinvalidhostnames"].includes(key)) {
-        throw new Error("Secure MongoDB transport required");
+        throw Object.assign(new Error("Secure MongoDB transport required"), { category: "CONFIG_DATABASE" });
       }
     }
     options.tls = true;
@@ -33,7 +35,7 @@ mongoose.connection.on("error", (error) => {
 export function requireApplicationRole(database, roles) {
   if (!Array.isArray(roles) || roles.length !== 1 || roles[0]?.role !== "readWrite" ||
       roles[0].db !== database || ["admin", "local", "config"].includes(database)) {
-    throw new Error("A dedicated database-scoped readWrite user is required");
+    throw Object.assign(new Error("A dedicated database-scoped readWrite user is required"), { category: "DB_ROLE" });
   }
 }
 
@@ -57,7 +59,7 @@ async function openDatabase(uri) {
 }
 
 export function connectDB(uri = env.mongodbUri) {
-  if (!uri) throw new Error("MONGODB_URI is required");
+  if (!uri) throw failure("CONFIG_DATABASE");
   if (mongoose.connection.readyState === 1) return Promise.resolve(mongoose);
   if (!connecting && !env.production && uri.startsWith("mongodb+srv://") && process.env.LOCAL_DNS_SERVER) {
     // Some Windows VPNs expose a loopback resolver to Node that cannot resolve SRV records.
@@ -66,9 +68,7 @@ export function connectDB(uri = env.mongodbUri) {
   connecting ??= openDatabase(uri)
     .catch(error => {
       // Keep raw driver diagnostics out of startup and CLI logs.
-      const failure = new Error("MongoDB connection failed. Check network access and database credentials.");
-      failure.name = error.name;
-      throw failure;
+      throw failure(category(error));
     })
     .finally(() => { connecting = undefined; });
   return connecting;
